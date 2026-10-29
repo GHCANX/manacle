@@ -96,14 +96,32 @@ em { font-family: var(--serif); font-size: 1.08em; }
   box-shadow: 0 30px 80px rgb(0 0 0 / .65), 0 0 0 1px rgb(236 235 230 / .12);
 }
 .feature { container-type: inline-size; min-width: 0; min-height: 0; max-height: 100%; display: flex; flex-direction: column; gap: 14px; }
-.tracks { margin: 0; padding: 0; list-style: none; counter-reset: t; border-top: 1px solid var(--line-2); flex: 0 1 auto; }
-.tracks li {
-  counter-increment: t; display: grid; grid-template-columns: 2.2ch 1fr auto; gap: 12px; align-items: baseline;
-  padding: 8px 0; border-bottom: 1px solid rgb(58 56 112 / .5); font-size: .95rem;
+.tracks { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line-2); flex: 0 1 auto; }
+.tracks li { border-bottom: 1px solid rgb(58 56 112 / .5); }
+.track {
+  all: unset; box-sizing: border-box; cursor: pointer; width: 100%;
+  display: grid; grid-template-columns: 2.4ch 1fr auto; gap: 12px; align-items: baseline;
+  padding: 8px 6px; font-size: .95rem; transition: background .15s;
 }
-.tracks li::before { content: counter(t, decimal-leading-zero); color: var(--ember); font: 700 .72rem ui-monospace, monospace; }
-.tracks time { color: var(--ash); font: .8rem ui-monospace, monospace; }
-.runtime { margin: -4px 0 0; color: var(--ash); font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; }
+.track:hover, .track:focus-visible { background: rgb(236 235 230 / .05); }
+.track:focus-visible { outline: 1px solid var(--violet); outline-offset: -1px; }
+.track:disabled { cursor: default; background: none; }
+.track .num { color: var(--ember); font: 700 .72rem ui-monospace, monospace; }
+.track time { color: var(--ash); font: .8rem ui-monospace, monospace; }
+.track .eq { display: none; }
+.is-active .track { background: rgb(224 54 44 / .1); }
+.is-active .track .name { color: #fff; }
+/* Animated bars replace the number on the playing track. */
+.is-active .track .num { display: none; }
+.is-active .track .eq { display: inline-flex; align-items: flex-end; gap: 2px; height: .8em; }
+.track .eq i { width: 3px; height: 30%; background: var(--ember); }
+.is-playing .track .eq i { animation: eq .9s ease-in-out infinite; }
+.is-playing .track .eq i:nth-child(2) { animation-delay: -.3s; }
+.is-playing .track .eq i:nth-child(3) { animation-delay: -.6s; }
+@keyframes eq { 0%, 100% { height: 25%; } 50% { height: 100%; } }
+@media (prefers-reduced-motion: reduce) { .is-playing .track .eq i { animation: none; height: 70%; } }
+.meta-row { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; flex: none; }
+.runtime { margin: 0 auto 0 0; color: var(--ash); font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; }
 .shelf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: auto; padding-top: 8px; }
 .shelf button {
   all: unset; cursor: pointer; display: grid; gap: 6px; min-width: 0;
@@ -116,16 +134,11 @@ em { font-family: var(--serif); font-size: 1.08em; }
 .shelf strong { font: italic 600 .9rem/1.1 var(--serif); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .shelf small { color: var(--ash); font-size: .7rem; letter-spacing: .1em; }
 
-/* ---------- Bandcamp player ----------
-   Slim (size=small) player inline: a fixed 42px row, so it never changes the stage height.
-   The full player (size=large) lives in a side drawer, outside the grid. */
-.player { display: grid; gap: 6px; flex: none; }
-.player-frame {
-  height: 42px; border: 1px solid var(--line-2); background: var(--panel);
-  overflow: hidden;
-}
-.player-frame iframe, .drawer-frame iframe { display: block; width: 100%; border: 0; }
-.player-meta { display: flex; justify-content: space-between; gap: 10px; white-space: nowrap; }
+/* ---------- Bandcamp fallback embed (releases without hosted audio) ---------- */
+.player { flex: none; }
+.player[hidden] { display: none; }
+.player-frame { height: 42px; border: 1px solid var(--line-2); background: var(--panel); overflow: hidden; }
+.player-frame iframe { display: block; width: 100%; border: 0; }
 .link-btn {
   all: unset; cursor: pointer; font-size: .68rem; letter-spacing: .14em; text-transform: uppercase;
   color: var(--bone); text-decoration: underline; text-decoration-color: var(--ember); text-underline-offset: 4px;
@@ -133,15 +146,57 @@ em { font-family: var(--serif); font-size: 1.08em; }
 .link-btn.muted { color: var(--ash); text-decoration-color: var(--line-2); }
 .link-btn:hover, .link-btn:focus-visible { color: #fff; }
 
-.drawer {
-  margin: 0 0 0 auto; height: 100dvh; max-height: 100dvh; width: min(440px, 100vw);
-  display: none; flex-direction: column; gap: 14px; border-width: 0 0 0 1px;
+/* ---------- Floating dock ----------
+   Fixed to the viewport, outside the grid. While open, .app reserves its height
+   (padding-bottom) so the dock never covers content and the page still never scrolls. */
+:root { --dock-h: 72px; }
+.dock {
+  position: fixed; z-index: 50; left: 50%; bottom: var(--gap);
+  width: min(980px, calc(100vw - 2 * var(--gap)));
+  transform: translate(-50%, calc(100% + 2 * var(--gap)));
+  transition: transform .35s cubic-bezier(.2, .8, .2, 1);
+  background: rgb(11 11 18 / .78); backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  border: 1px solid var(--line-2); box-shadow: 0 18px 50px rgb(0 0 0 / .6), inset 0 1px 0 rgb(236 235 230 / .06);
 }
-.drawer[open] { display: flex; animation: slide-in .25s ease-out; }
-@keyframes slide-in { from { transform: translateX(100%); } }
-@media (prefers-reduced-motion: reduce) { .drawer[open] { animation: none; } }
-.drawer-title { margin: 6px 0 0; font: italic 500 1.8rem/1 var(--serif); text-transform: uppercase; }
-.drawer-frame { flex: 1; min-height: 0; border: 1px solid var(--line-2); background: var(--panel); }
+.dock[hidden] { display: block; visibility: hidden; }
+body.dock-open .dock { transform: translate(-50%, 0); visibility: visible; }
+body.dock-open .app { padding-bottom: calc(var(--dock-h) + 2 * var(--gap)); transition: padding .35s; }
+@media (prefers-reduced-motion: reduce) { .dock, body.dock-open .app { transition: none; } }
+
+.dock-inner {
+  height: var(--dock-h); padding: 0 14px; display: grid; align-items: center; gap: 16px;
+  grid-template-columns: auto minmax(120px, 1fr) auto minmax(180px, 2fr) auto;
+}
+.dock-art { width: 48px; height: 48px; object-fit: cover; outline: 1px solid var(--line-2); }
+.dock-meta { min-width: 0; display: grid; }
+.dock-title { font: italic 600 1.05rem/1.1 var(--serif); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dock-sub { font-size: .7rem; color: var(--ash); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dock.is-error .dock-sub { color: var(--ember); }
+.dock-transport { display: flex; align-items: center; gap: 4px; }
+.dock-btn {
+  all: unset; cursor: pointer; display: grid; place-items: center; width: 36px; height: 36px; color: var(--bone);
+  border-radius: 50%; transition: color .15s, background .15s;
+}
+.dock-btn:hover, .dock-btn:focus-visible { background: rgb(236 235 230 / .08); }
+.dock-btn:focus-visible { outline: 1px solid var(--violet); }
+.dock-btn:disabled { opacity: .3; cursor: default; background: none; }
+.dock-play { width: 44px; height: 44px; background: var(--ember); color: #fff; }
+.dock-play:hover, .dock-play:focus-visible { background: #ff4b3f; }
+.dock.is-loading .dock-play { animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .55; } }
+.dock-scrub { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; }
+.dock-scrub time { font: .72rem ui-monospace, monospace; color: var(--ash); min-width: 4.5ch; text-align: center; }
+.dock-volume { display: flex; align-items: center; gap: 4px; }
+.dock-vol { width: 90px; }
+
+/* Range inputs: thin rail, ember fill up to the thumb (--fill set from JS). */
+.dock input[type="range"] {
+  -webkit-appearance: none; appearance: none; height: 4px; margin: 0; padding: 0; border: 0; cursor: pointer; background:
+    linear-gradient(var(--ember), var(--ember)) 0 / var(--fill, 0%) 100% no-repeat, var(--line-2);
+}
+.dock input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: var(--bone); }
+.dock input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--bone); }
+.dock input[type="range"]:focus-visible { outline: 1px solid var(--violet); outline-offset: 6px; }
 
 /* ---------- Buttons ---------- */
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -240,4 +295,12 @@ input:focus, select:focus, textarea:focus { outline: 1px solid var(--violet); bo
   .cover img { width: 100%; }
   .side .tabpanel { max-height: 70vh; }
   .grid2 { grid-template-columns: 1fr; }
+  :root { --dock-h: 112px; }
+  .dock-inner {
+    grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto;
+    row-gap: 6px; padding: 10px 12px; height: auto;
+  }
+  .dock-art { width: 40px; height: 40px; }
+  .dock-scrub { grid-column: 1 / -1; grid-row: 2; }
+  .dock-volume { display: none; }
 }

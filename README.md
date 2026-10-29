@@ -11,7 +11,9 @@ No Docker. Everything runs on Node.js 22+ and Wrangler.
 
 ```
 src/
-  index.ts              router: 301 alias → canonical domain, security headers, API, static assets
+  index.ts              router: 301 alias → canonical domain, security headers, API, audio, static assets
+  client/player.ts      audio engine + floating dock (bundled to dist/player.js)
+  routes/audio.ts       GET /audio/<key> from R2, with Range support
   routes/shows.ts       GET  /api/shows[?all=1]
   routes/releases.ts    GET  /api/releases   (with tracklists)
   routes/inquiries.ts   POST /api/inquiries  (JSON or form; honeypot field "website")
@@ -45,29 +47,69 @@ npm run dev
 
 Open http://localhost:8787. `npm run check` runs typecheck + tests; `npm run db:reset:local` rebuilds the local DB.
 
-## Bandcamp player
+## Audio player
 
-`public/bandcamp.js` builds Bandcamp's official embed iframe
-(`https://bandcamp.com/EmbeddedPlayer/album=<id>/size=…/bgcol=…/linkcol=…/…/transparent=true/`).
+Bandcamp's iframe is cross-origin and has no control API, so nothing outside it can pause, skip or seek it.
+The site therefore plays music with its own `<audio>` engine (`src/client/player.ts`, bundled to `player.js`):
 
-- **Inline:** the slim `size=small` player (42px tall, `artwork=none`) sits under the tracklist. It has a fixed
-  height, so it never changes the single-screen layout.
-- **Drawer:** "Full player & tracklist" opens a side drawer with `size=large`, `artwork=small` and `tracklist=true`.
-  Closing the drawer removes the iframe, which stops playback.
-- **Theme:** `bgcol=0b0b12`, `linkcol=e0362c` and `transparent=true` match the site palette. Change `THEME` in
-  `bandcamp.js` to restyle.
-- **Fallback:** every player has a plain "Buy on Bandcamp" link, so visitors whose blockers stop the iframe still
-  have a way to listen and buy.
+- **Tracklist:** each track row is a button. Clicking one starts playback right away, and the playing row shows
+  animated bars. The list scrolls inside its card and keeps the active row in view.
+- **Dock:** a floating bar fixed to the bottom of the screen. It slides in when playback starts and has artwork,
+  title, previous/play/next, a scrub bar with elapsed and remaining time, and volume/mute (volume is remembered).
+  While the dock is open the page reserves its height, so the page still never scrolls.
+- **Controller:** `AudioController` owns the queue and state. It skips tracks with no audio, auto-advances, and
+  restarts the current track when "previous" is pressed more than 3s in. It also supports the Media Session API
+  (lock-screen and media keys) and the space bar.
+- **Fallback:** a release with no hosted audio shows Bandcamp's slim embed instead. Clicking an album track cues
+  it in that embed (`t=N`).
 
-### Finding a release's id
+### Uploading audio
 
-1. Open the release on Bandcamp and click **Share / Embed** → **Embed this album** (or track).
-2. Pick any style. The generated code contains `EmbeddedPlayer/album=3896481451/…` (or `track=…`). That number
-   is the id.
-3. Or view the page source and search for `"item_id":`. The id is next to `"item_type":"a"` (album) or `"t"` (track).
+Audio lives in the R2 bucket `manacle-audio`, bound as `AUDIO`. The worker serves it at `/audio/<key>` with
+HTTP Range support, so seeking works.
 
-Store the id in D1 (`releases.bandcamp_item_type` = `album` | `track`, `releases.bandcamp_item_id`), or in the
-built-in `CATALOG` in `public/app.js`.
+1. Create the bucket (once):
+   ```bash
+   npx wrangler r2 bucket create manacle-audio
+   ```
+2. In **Workers & Pages → manacle → Settings → Bindings**, add an **R2 bucket** binding `AUDIO` →
+   `manacle-audio` (Production and Preview).
+3. Upload a track:
+   ```bash
+   npx wrangler r2 object put manacle-audio/no-fear/01.mp3 --file=./01.mp3 --content-type=audio/mpeg --remote
+   ```
+4. Point the track at it:
+   ```bash
+   npx wrangler d1 execute DB --remote --command "UPDATE tracks SET audio_url = '/audio/no-fear/01.mp3' WHERE release_id = 3 AND track_number = 1"
+   ```
+
+`audio_url` can also be any absolute `https://` URL.
+
+## Bandcamp embed (fallback)
+
+`public/bandcamp.js` builds Bandcamp's official embed:
+
+```
+https://bandcamp.com/EmbeddedPlayer/album=3896481451/size=small/bgcol=0b0b12/linkcol=e0362c/artwork=none/tracklist=false/transparent=true/
+```
+
+| Flag | Value | Why |
+|---|---|---|
+| `size` | `small` (42px row) / `large` | `small` fits the single-screen layout |
+| `bgcol` | `0b0b12` | the site's panel colour |
+| `linkcol` | `e0362c` | ember red accent |
+| `artwork` | `none` / `small` | the page already shows the cover |
+| `tracklist` | `false` / `true` | the page renders its own tracklist |
+| `transparent` | `true` | lets the card background show through |
+| `t` | `N` | cues album track N |
+
+The iframe uses `loading="lazy"`, `allow="autoplay; encrypted-media"`, `frameborder="0"` and `seamless`.
+Bandcamp doesn't let embeds hide its own logo or buy links, which is one more reason the native player is the
+primary one.
+
+**Finding an id:** on the release page, open **Share / Embed** → **Embed this album**. The code contains
+`EmbeddedPlayer/album=<id>` (or `track=<id>`). The page source also has it as `"item_id":`. Store it in
+`releases.bandcamp_item_type` / `releases.bandcamp_item_id`, or in `CATALOG` in `public/app.js`.
 
 ## Domains
 

@@ -9,7 +9,7 @@ const THEME = { bgcol: '0b0b12', linkcol: 'e0362c' };
 
 /** Player presets.
  *  slim: the 42px "small" player. One row: play button, track, progress. Fits the dashboard.
- *  full: the "large" player with small artwork and the full tracklist. Lives in the drawer. */
+ *  full: the "large" player with small artwork and the full tracklist. */
 export const PRESETS = {
   slim: { size: 'small', artwork: 'none', height: () => 42 },
   // Large + artwork=small: ~120px header, ~33px per track row, plus padding.
@@ -17,7 +17,7 @@ export const PRESETS = {
 };
 
 /** Builds the EmbeddedPlayer URL. `item` is { type: 'album' | 'track', id: number }. */
-export function embedUrl(item, preset) {
+export function embedUrl(item, preset, cue) {
   const { size, artwork, tracklist = 'false' } = PRESETS[preset];
   const params = [
     `${item.type}=${item.id}`,
@@ -28,14 +28,16 @@ export function embedUrl(item, preset) {
     `tracklist=${tracklist}`,
     'transparent=true',
   ];
+  // t=N cues album track N (1-based).
+  if (cue && item.type === 'album') params.push(`t=${cue}`);
   return `${BASE}/${params.join('/')}/`;
 }
 
 /** Returns an <iframe> for the release, or null if it has no Bandcamp item. */
-export function bandcampPlayer(release, preset = 'slim') {
+export function bandcampPlayer(release, preset = 'slim', cue) {
   if (!release.bandcamp_item) return null;
   const frame = document.createElement('iframe');
-  frame.src = embedUrl(release.bandcamp_item, preset);
+  frame.src = embedUrl(release.bandcamp_item, preset, cue);
   frame.title = `${release.title} on Bandcamp`;
   frame.loading = 'lazy';
   frame.allow = 'autoplay; encrypted-media';

@@ -27,5 +27,8 @@
     }
   ],
 
+  // Track audio (mp3/m4a), served by the worker at /audio/<key> with Range support.
+  "r2_buckets": [{ "binding": "AUDIO", "bucket_name": "manacle-audio" }],
+
   "observability": { "enabled": true }
 }
