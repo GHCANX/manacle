@@ -239,7 +239,92 @@ for (const t of tabs) {
   });
 }
 
+// ---------- Views (Music / Gallery / Shop) ----------
+// Hash routes swap the stage in place: no reload, and the page never scrolls.
+const VIEWS = ['music', 'gallery', 'shop'];
+function showView() {
+  const name = location.hash.replace(/^#\/?/, '') || 'music';
+  const view = VIEWS.includes(name) ? name : 'music';
+  for (const v of VIEWS) $(`view-${v}`).hidden = v !== view;
+  for (const a of document.querySelectorAll('.views [data-view]')) {
+    if (a.dataset.view === view) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  }
+}
+addEventListener('hashchange', showView);
+
+// External links dropdown: close on outside click, Escape or after picking a link.
+const external = $('external');
+document.addEventListener('click', (e) => { if (!external.contains(e.target)) external.open = false; });
+external.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && external.open) { external.open = false; external.querySelector('summary').focus(); }
+});
+for (const a of external.querySelectorAll('a')) a.addEventListener('click', () => { external.open = false; });
+
+// ---------- Gallery ----------
+// Add band photos to public/images/gallery/ and list them here.
+const GALLERY = [
+  { src: '/images/demonstration-of-force.webp', caption: 'Demonstration of Force (2026), cover art' },
+  { src: '/images/no-fear-to-persevere.webp', caption: 'No Fear to Persevere (2018), cover art' },
+  { src: '/images/logo.png', caption: 'Manacle logo' },
+];
+
+function showPhoto(i) {
+  const g = GALLERY[i];
+  $('gallery-image').src = g.src;
+  $('gallery-image').alt = g.caption;
+  $('gallery-caption').textContent = g.caption;
+  for (const [j, b] of [...$('gallery-thumbs').children].entries()) b.setAttribute('aria-current', String(j === i));
+}
+
+function renderGallery() {
+  $('gallery-count').textContent = `· ${GALLERY.length}`;
+  $('gallery-thumbs').replaceChildren(...GALLERY.map((g, i) =>
+    el('button', { type: 'button', ariaLabel: g.caption, onclick: () => showPhoto(i) },
+      el('img', { src: g.src, alt: '', loading: 'lazy' }))));
+  showPhoto(0);
+}
+
+// ---------- Shop (display only: no cart or checkout yet) ----------
+const SHOP_CATEGORIES = ['All', 'Music', 'Apparel', 'Accessories'];
+const PRODUCTS = [
+  { title: 'Demonstration of Force', category: 'Music', format: 'EP', image: '/images/demonstration-of-force.webp',
+    description: 'The 2026 EP. Three tracks of traditional heavy metal.' },
+  { title: 'No Fear to Persevere', category: 'Music', format: 'LP', image: '/images/no-fear-to-persevere.webp',
+    description: 'Debut full-length, released 2018 on No Remorse Records.' },
+  { title: 'Logo T-Shirt', category: 'Apparel', format: 'Shirt', image: '/images/logo.png',
+    description: 'Classic Manacle logo shirt.' },
+  { title: 'Logo Patch', category: 'Accessories', format: 'Patch', image: '/images/logo.png',
+    description: 'Woven logo patch for the battle vest.' },
+];
+let shopCategory = 'All';
+
+function showProduct(p) {
+  $('product-image').src = p.image;
+  $('product-image').alt = p.title;
+  $('product-category').textContent = `${p.category} · ${p.format}`;
+  $('product-title').textContent = p.title;
+  $('product-desc').textContent = p.description;
+  $('product-price').textContent = p.price ?? 'Price TBA';
+  for (const b of $('shop-products').children) b.setAttribute('aria-current', String(b.product === p));
+}
+
+function renderShop() {
+  $('shop-filters').replaceChildren(...SHOP_CATEGORIES.map((c) =>
+    el('button', { type: 'button', textContent: c, ariaPressed: String(c === shopCategory),
+      onclick: () => { shopCategory = c; renderShop(); } })));
+  const items = PRODUCTS.filter((p) => shopCategory === 'All' || p.category === shopCategory);
+  $('shop-products').replaceChildren(...items.map((p) =>
+    el('button', { type: 'button', product: p, onclick: () => showProduct(p) },
+      el('img', { src: p.image, alt: '', loading: 'lazy' }),
+      el('strong', { textContent: p.title }), el('small', { textContent: `${p.category} · ${p.format}` }))));
+  if (items.length) showProduct(items[0]);
+}
+
 $('year').textContent = new Date().getFullYear();
 renderShelf();
+renderGallery();
+renderShop();
+showView();
 loadReleases();
 loadShows();
