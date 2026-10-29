@@ -45,6 +45,30 @@ npm run dev
 
 Open http://localhost:8787. `npm run check` runs typecheck + tests; `npm run db:reset:local` rebuilds the local DB.
 
+## Bandcamp player
+
+`public/bandcamp.js` builds Bandcamp's official embed iframe
+(`https://bandcamp.com/EmbeddedPlayer/album=<id>/size=…/bgcol=…/linkcol=…/…/transparent=true/`).
+
+- **Inline:** the slim `size=small` player (42px tall, `artwork=none`) sits under the tracklist. It has a fixed
+  height, so it never changes the single-screen layout.
+- **Drawer:** "Full player & tracklist" opens a side drawer with `size=large`, `artwork=small` and `tracklist=true`.
+  Closing the drawer removes the iframe, which stops playback.
+- **Theme:** `bgcol=0b0b12`, `linkcol=e0362c` and `transparent=true` match the site palette. Change `THEME` in
+  `bandcamp.js` to restyle.
+- **Fallback:** every player has a plain "Buy on Bandcamp" link, so visitors whose blockers stop the iframe still
+  have a way to listen and buy.
+
+### Finding a release's id
+
+1. Open the release on Bandcamp and click **Share / Embed** → **Embed this album** (or track).
+2. Pick any style. The generated code contains `EmbeddedPlayer/album=3896481451/…` (or `track=…`). That number
+   is the id.
+3. Or view the page source and search for `"item_id":`. The id is next to `"item_type":"a"` (album) or `"t"` (track).
+
+Store the id in D1 (`releases.bandcamp_item_type` = `album` | `track`, `releases.bandcamp_item_id`), or in the
+built-in `CATALOG` in `public/app.js`.
+
 ## Domains
 
 `manacle.net` is canonical (`SITE_CANONICAL_URL`). Requests to `manacleband.com`, `www.manacleband.com`

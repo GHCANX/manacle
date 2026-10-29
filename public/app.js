@@ -1,3 +1,5 @@
+import { bandcampPlayer } from './bandcamp.js';
+
 // Built-in catalog (from Bandcamp). Used when the API has no releases yet.
 const BANDCAMP = 'https://manacleheavymetal.bandcamp.com';
 const CATALOG = [
@@ -5,18 +7,21 @@ const CATALOG = [
     title: 'Demonstration of Force', release_year: 2026, kind: 'EP',
     cover_art_url: '/images/demonstration-of-force.webp',
     bandcamp_url: `${BANDCAMP}/album/demonstration-of-force`,
+    bandcamp_item: { type: 'album', id: 3896481451 },
     tracks: [['No Fear to Persevere', 244], ['Power', 259], ['Live (In the Moment)', 203]],
   },
   {
     title: 'Live (In the Moment)', release_year: 2025, kind: 'Single',
     cover_art_url: '/images/live-in-the-moment.webp',
     bandcamp_url: `${BANDCAMP}/track/live-in-the-moment`,
+    bandcamp_item: { type: 'track', id: 1494439740 },
     tracks: [['Live (In the Moment)', 203]],
   },
   {
     title: 'No Fear to Persevere', release_year: 2018, kind: 'LP · No Remorse Records',
     cover_art_url: '/images/no-fear-to-persevere.webp',
     bandcamp_url: `${BANDCAMP}/album/no-fear-to-persevere-2`,
+    bandcamp_item: { type: 'album', id: 1859837064 },
     tracks: [['Fight for Your Life', 292], ['Tears of Wrath', 262], ["Journey's End", 391],
       ['Live Fast, Die Fast', 243], ['Witches Hallow', 283], ['Stand Tall', 264]],
   },
@@ -45,9 +50,30 @@ async function getJSON(url) {
 
 // ---------- Releases ----------
 let releases = CATALOG;
+let current = 0;
+
+// API rows carry bandcamp_item_type / bandcamp_item_id columns.
+const withItem = (r) => (r.bandcamp_item || !r.bandcamp_item_id ? r
+  : { ...r, bandcamp_item: { type: r.bandcamp_item_type, id: r.bandcamp_item_id } });
+
+function renderPlayer(r) {
+  const slot = $('player');
+  const frame = bandcampPlayer(r, 'slim');
+  slot.hidden = !frame;
+  $('player-frame').replaceChildren(...(frame ? [frame] : []));
+  $('player-fallback').href = r.bandcamp_url ?? 'https://manacleheavymetal.bandcamp.com/music';
+  if ($('drawer').open) renderDrawer(r);
+}
+
+function renderDrawer(r) {
+  $('drawer-title').textContent = r.title;
+  $('drawer-frame').replaceChildren(...[bandcampPlayer(r, 'full')].filter(Boolean));
+  $('drawer-fallback').href = r.bandcamp_url ?? 'https://manacleheavymetal.bandcamp.com/music';
+}
 
 function feature(index) {
   const r = releases[index];
+  current = index;
   $('feature-cover').src = r.cover_art_url ?? '/images/logo.png';
   $('feature-cover').alt = `${r.title} cover art`;
   $('feature-meta').textContent = [r.release_year, r.kind].filter(Boolean).join(' · ');
@@ -57,11 +83,13 @@ function feature(index) {
   const total = r.tracks.reduce((n, t) => n + (t.duration_seconds ?? 0), 0);
   $('feature-runtime').textContent = `${r.tracks.length} track${r.tracks.length === 1 ? '' : 's'} · ${mmss(total)}`;
   $('backdrop').style.backgroundImage = `url("${r.cover_art_url ?? '/images/logo.png'}")`;
+  // With an embedded player, the player is the listen action; otherwise link out.
   $('feature-actions').replaceChildren(...[
-    link(r.bandcamp_url, 'Listen on Bandcamp', 'btn primary'),
+    r.bandcamp_item ? null : link(r.bandcamp_url, 'Listen on Bandcamp', 'btn primary'),
     link(r.spotify_url, 'Spotify', 'btn'),
   ].filter(Boolean));
   for (const [i, b] of [...$('shelf').children].entries()) b.setAttribute('aria-current', String(i === index));
+  renderPlayer(r);
 }
 
 function renderShelf() {
@@ -110,10 +138,18 @@ async function loadShows() {
 async function loadReleases() {
   try {
     const rows = await getJSON('/api/releases');
-    if (rows.length) releases = rows;
+    if (rows.length) releases = rows.map(withItem);
   } catch { /* keep built-in catalog */ }
   renderShelf();
 }
+
+// ---------- Player drawer ----------
+const drawer = $('drawer');
+$('open-drawer').addEventListener('click', () => { renderDrawer(releases[current]); drawer.showModal(); });
+$('close-drawer').addEventListener('click', () => drawer.close());
+drawer.addEventListener('click', (e) => { if (e.target === drawer) drawer.close(); });
+// Stop playback when the drawer closes: drop the iframe.
+drawer.addEventListener('close', () => $('drawer-frame').replaceChildren());
 
 // ---------- Contact dialog ----------
 const dialog = $('contact');
