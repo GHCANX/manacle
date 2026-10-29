@@ -12,13 +12,6 @@ const CATALOG = [
     tracks: [['No Fear to Persevere', 244], ['Power', 259], ['Live (In the Moment)', 203]],
   },
   {
-    title: 'Live (In the Moment)', release_year: 2025, kind: 'Single',
-    cover_art_url: '/images/live-in-the-moment.webp',
-    bandcamp_url: `${BANDCAMP}/track/live-in-the-moment`,
-    bandcamp_item: { type: 'track', id: 1494439740 },
-    tracks: [['Live (In the Moment)', 203]],
-  },
-  {
     title: 'No Fear to Persevere', release_year: 2018, kind: 'LP · No Remorse Records',
     cover_art_url: '/images/no-fear-to-persevere.webp',
     bandcamp_url: `${BANDCAMP}/album/no-fear-to-persevere-2`,
@@ -104,7 +97,8 @@ function feature(index) {
   $('feature-cover').alt = `${r.title} cover art`;
   $('feature-meta').textContent = [r.release_year, r.kind].filter(Boolean).join(' · ');
   $('feature-title').textContent = r.title;
-  const canCue = hasAudio(r) || r.bandcamp_item?.type === 'album';
+  // Cueing in the Bandcamp embed only applies when the embed is shown (no hosted audio).
+  const canCue = !hasAudio(r) && r.bandcamp_item?.type === 'album';
   $('feature-tracks').replaceChildren(...r.tracks.map((t, i) =>
     el('li', {}, el('button', {
       type: 'button',
@@ -175,11 +169,28 @@ async function loadShows() {
   }
 }
 
+// Audio uploaded to the R2 bucket as "<release-slug>/<NN>.mp3" is picked up automatically
+// (e.g. demonstration-of-force/01.mp3). A track's own audio_url from D1 takes precedence.
+const slugify = (t) => t.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+async function attachAudio(list) {
+  let index;
+  try { index = await getJSON('/api/audio'); } catch { return list; }
+  return list.map((r) => ({
+    ...r,
+    tracks: r.tracks.map((t, i) => ({
+      ...t,
+      audio_url: t.audio_url || index[`${slugify(r.title)}/${t.track_number ?? i + 1}`] || null,
+    })),
+  }));
+}
+
 async function loadReleases() {
   try {
     const rows = await getJSON('/api/releases');
     if (rows.length) releases = rows.map(withItem);
   } catch { /* keep built-in catalog */ }
+  releases = await attachAudio(releases);
   renderShelf();
 }
 
