@@ -5,7 +5,8 @@
 // On Cloudflare's production build (CF_PAGES_BRANCH=main) pending D1 migrations are applied
 // first, when CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are set as build variables.
 import { execSync } from 'node:child_process';
-import { cpSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { build } from 'esbuild';
 
 const run = (cmd) => execSync(cmd, { stdio: 'inherit' });
@@ -20,6 +21,14 @@ if (process.env.CF_PAGES_BRANCH === 'main') {
 
 rmSync('dist', { recursive: true, force: true });
 cpSync('public', 'dist', { recursive: true });
+
+// Cache-bust: stamp a content hash on asset URLs so browsers never pair new HTML with stale CSS/JS.
+const hash = (f) => createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 10);
+let html = readFileSync('dist/index.html', 'utf8');
+for (const asset of ['styles.css', 'app.js']) {
+  html = html.replaceAll(`"/${asset}"`, `"/${asset}?v=${hash(`dist/${asset}`)}"`);
+}
+writeFileSync('dist/index.html', html);
 await build({
   entryPoints: ['src/index.ts'],
   outfile: 'dist/_worker.js',
