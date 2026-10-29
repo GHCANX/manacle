@@ -62,10 +62,10 @@ em { font-family: var(--serif); font-size: 1.08em; }
    Three columns with equal outer tracks, so the logo sits at the true centre. */
 .top {
   display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center;
-  gap: clamp(12px, 2vw, 28px); padding: 4px 4px 8px; border-bottom: 1px solid var(--line);
+  gap: clamp(12px, 2vw, 28px); padding: 0 4px 6px; border-bottom: 1px solid var(--line);
 }
 .brand { justify-self: center; }
-.brand img { height: clamp(52px, 8.5vh, 88px); width: auto; mix-blend-mode: screen; }
+.brand img { height: clamp(56px, 9.5vh, 100px); width: auto; mix-blend-mode: screen; }
 .views, .top-end { display: flex; align-items: center; gap: 4px; }
 .top-end { justify-self: end; }
 .views a, .menu summary, .menu-list a {
