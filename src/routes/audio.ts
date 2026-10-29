@@ -49,3 +49,34 @@ export async function getAudio(request: Request, env: Env, key: string): Promise
   headers.set('content-length', String(head.size));
   return new Response(object.body, { headers });
 }
+
+const AUDIO_FILE = /^([a-z0-9-]+)\/(\d{1,3})\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i;
+
+/** Maps bucket keys laid out as "<release-slug>/<NN>.<ext>" to { "<release-slug>/<N>": "/audio/<key>" }.
+ *  Keys that don't follow the layout are ignored. */
+export function audioIndex(keys: string[]): Record<string, string> {
+  const index: Record<string, string> = {};
+  for (const key of [...keys].sort()) {
+    const m = key.match(AUDIO_FILE);
+    if (!m) continue;
+    const id = `${m[1].toLowerCase()}/${Number(m[2])}`;
+    index[id] ??= `/audio/${key.split('/').map(encodeURIComponent).join('/')}`;
+  }
+  return index;
+}
+
+// GET /api/audio -> which tracks have audio in the bucket, so uploads need no database edits.
+export async function getAudioIndex(env: Env): Promise<Response> {
+  const keys: string[] = [];
+  if (env.AUDIO) {
+    let cursor: string | undefined;
+    do {
+      const page = await env.AUDIO.list({ cursor, limit: 1000 });
+      keys.push(...page.objects.map((o) => o.key));
+      cursor = page.truncated ? page.cursor : undefined;
+    } while (cursor);
+  }
+  return new Response(JSON.stringify(audioIndex(keys)), {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=60' },
+  });
+}

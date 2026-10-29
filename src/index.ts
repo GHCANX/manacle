@@ -1,7 +1,7 @@
 import { canonicalRedirect } from './canonical';
 import type { Env } from './env';
 import { json } from './http';
-import { getAudio } from './routes/audio';
+import { getAudio, getAudioIndex } from './routes/audio';
 import { postInquiry } from './routes/inquiries';
 import { getReleases } from './routes/releases';
 import { getShows } from './routes/shows';
@@ -25,6 +25,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     try {
       if (pathname === '/api/shows' && method === 'GET') return await getShows(request, env);
       if (pathname === '/api/releases' && method === 'GET') return await getReleases(env);
+      if (pathname === '/api/audio' && method === 'GET') return await getAudioIndex(env);
       if (pathname === '/api/inquiries' && method === 'POST') return await postInquiry(request, env);
     } catch (err) {
       console.error(err);
