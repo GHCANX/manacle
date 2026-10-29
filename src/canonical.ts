@@ -16,7 +16,8 @@ export function canonicalRedirect(requestUrl: string, canonicalBase: string): st
   const host = url.hostname.toLowerCase();
 
   const isAlias = ALIAS_HOSTS.has(host);
-  const needsHttps = host === canonical.hostname && url.protocol === 'http:';
+  const needsHttps =
+    host === canonical.hostname && canonical.protocol === 'https:' && url.protocol === 'http:';
   if (!isAlias && !needsHttps) return null;
 
   const target = new URL(url.pathname + url.search, canonical);

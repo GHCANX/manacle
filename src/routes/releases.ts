@@ -1,5 +1,5 @@
-import type { Env } from '../../src/env';
-import { json } from '../../src/http';
+import type { Env } from '../env';
+import { json } from '../http';
 
 interface ReleaseRow {
   id: number;
@@ -18,7 +18,7 @@ interface TrackRow {
 }
 
 // GET /api/releases -> releases (newest first), each with its tracklist
-export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
+export async function getReleases(env: Env): Promise<Response> {
   const [releases, tracks] = await env.DB.batch([
     env.DB.prepare(`SELECT * FROM releases ORDER BY release_year DESC, id DESC`),
     env.DB.prepare(`SELECT * FROM tracks ORDER BY release_id, track_number`),
@@ -32,4 +32,4 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
     tracks: byRelease.get(r.id) ?? [],
   }));
   return json(body, { headers: { 'cache-control': 'public, max-age=3600' } });
-};
+}

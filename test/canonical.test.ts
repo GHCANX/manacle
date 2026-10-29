@@ -20,5 +20,6 @@ describe('canonicalRedirect', () => {
     expect(canonicalRedirect('https://manacle.net/x', BASE)).toBeNull();
     expect(canonicalRedirect('https://abc123.manacle.pages.dev/', BASE)).toBeNull();
     expect(canonicalRedirect('http://localhost:8788/', BASE)).toBeNull();
+    expect(canonicalRedirect('http://localhost:8787/x', 'http://localhost:8787')).toBeNull();
   });
 });
