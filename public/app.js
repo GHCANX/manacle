@@ -1,4 +1,5 @@
 import { bandcampPlayer } from './bandcamp.js';
+import { AudioController, mountDock, playable } from './player.js';
 
 // Built-in catalog (from Bandcamp). Used when the API has no releases yet.
 const BANDCAMP = 'https://manacleheavymetal.bandcamp.com';
@@ -56,20 +57,45 @@ let current = 0;
 const withItem = (r) => (r.bandcamp_item || !r.bandcamp_item_id ? r
   : { ...r, bandcamp_item: { type: r.bandcamp_item_type, id: r.bandcamp_item_id } });
 
-function renderPlayer(r) {
-  const slot = $('player');
-  const frame = bandcampPlayer(r, 'slim');
-  slot.hidden = !frame;
+// ---------- Playback ----------
+// Tracks with audio_url play through the native engine + dock. Releases with no hosted
+// audio fall back to the slim Bandcamp embed; clicking a track cues it there (t=N).
+const player = new AudioController();
+mountDock($('dock'), player);
+
+const hasAudio = (r) => r.tracks.some(playable);
+
+function renderPlayer(r, cue) {
+  const frame = hasAudio(r) ? null : bandcampPlayer(r, 'slim', cue);
+  $('player').hidden = !frame;
   $('player-frame').replaceChildren(...(frame ? [frame] : []));
-  $('player-fallback').href = r.bandcamp_url ?? 'https://manacleheavymetal.bandcamp.com/music';
-  if ($('drawer').open) renderDrawer(r);
+  $('buy').href = r.bandcamp_url ?? 'https://manacleheavymetal.bandcamp.com/music';
 }
 
-function renderDrawer(r) {
-  $('drawer-title').textContent = r.title;
-  $('drawer-frame').replaceChildren(...[bandcampPlayer(r, 'full')].filter(Boolean));
-  $('drawer-fallback').href = r.bandcamp_url ?? 'https://manacleheavymetal.bandcamp.com/music';
+function playTrack(r, i) {
+  if (playable(r.tracks[i])) player.play(r, i);
+  else if (r.bandcamp_item?.type === 'album') renderPlayer(r, i + 1);
 }
+
+// Marks the active/playing row without rebuilding the list.
+function syncTracklist() {
+  const s = player.state;
+  const r = releases[current];
+  for (const [i, li] of [...$('feature-tracks').children].entries()) {
+    const active = s.release === r && s.index === i;
+    li.classList.toggle('is-active', active);
+    li.classList.toggle('is-playing', active && s.playing);
+    li.querySelector('button').setAttribute('aria-current', active ? 'true' : 'false');
+    // Keep the active row visible inside the scrolling tracklist (scrolls the list, not the page).
+    if (active && !li.dataset.wasActive) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    li.dataset.wasActive = active ? '1' : '';
+  }
+}
+player.addEventListener('change', syncTracklist);
+// The list shrinks when the dock opens (or the window resizes); keep the active row in view.
+new ResizeObserver(() => {
+  $('feature-tracks').querySelector('.is-active')?.scrollIntoView({ block: 'nearest' });
+}).observe($('feature-tracks'));
 
 function feature(index) {
   const r = releases[index];
@@ -78,18 +104,32 @@ function feature(index) {
   $('feature-cover').alt = `${r.title} cover art`;
   $('feature-meta').textContent = [r.release_year, r.kind].filter(Boolean).join(' · ');
   $('feature-title').textContent = r.title;
-  $('feature-tracks').replaceChildren(...r.tracks.map((t) =>
-    el('li', {}, el('span', { textContent: t.title }), el('time', { textContent: mmss(t.duration_seconds) }))));
+  const canCue = hasAudio(r) || r.bandcamp_item?.type === 'album';
+  $('feature-tracks').replaceChildren(...r.tracks.map((t, i) =>
+    el('li', {}, el('button', {
+      type: 'button',
+      className: 'track',
+      disabled: !(playable(t) || canCue),
+      title: playable(t) ? `Play ${t.title}` : `Cue ${t.title} in the Bandcamp player`,
+      onclick: () => playTrack(r, i),
+    },
+    el('span', { className: 'num', textContent: String(i + 1).padStart(2, '0') }),
+    el('span', { className: 'eq', ariaHidden: 'true' }, el('i'), el('i'), el('i')),
+    el('span', { className: 'name', textContent: t.title }),
+    el('time', { textContent: mmss(t.duration_seconds) })))));
   const total = r.tracks.reduce((n, t) => n + (t.duration_seconds ?? 0), 0);
   $('feature-runtime').textContent = `${r.tracks.length} track${r.tracks.length === 1 ? '' : 's'} · ${mmss(total)}`;
   $('backdrop').style.backgroundImage = `url("${r.cover_art_url ?? '/images/logo.png'}")`;
-  // With an embedded player, the player is the listen action; otherwise link out.
+  $('play-all').hidden = !hasAudio(r);
+  $('play-all').onclick = () => playTrack(r, r.tracks.findIndex(playable));
+  // Only releases with neither hosted audio nor an embed need a big outbound button.
   $('feature-actions').replaceChildren(...[
-    r.bandcamp_item ? null : link(r.bandcamp_url, 'Listen on Bandcamp', 'btn primary'),
+    !hasAudio(r) && !r.bandcamp_item ? link(r.bandcamp_url, 'Listen on Bandcamp', 'btn primary') : null,
     link(r.spotify_url, 'Spotify', 'btn'),
   ].filter(Boolean));
   for (const [i, b] of [...$('shelf').children].entries()) b.setAttribute('aria-current', String(i === index));
   renderPlayer(r);
+  syncTracklist();
 }
 
 function renderShelf() {
@@ -142,14 +182,6 @@ async function loadReleases() {
   } catch { /* keep built-in catalog */ }
   renderShelf();
 }
-
-// ---------- Player drawer ----------
-const drawer = $('drawer');
-$('open-drawer').addEventListener('click', () => { renderDrawer(releases[current]); drawer.showModal(); });
-$('close-drawer').addEventListener('click', () => drawer.close());
-drawer.addEventListener('click', (e) => { if (e.target === drawer) drawer.close(); });
-// Stop playback when the drawer closes: drop the iframe.
-drawer.addEventListener('close', () => $('drawer-frame').replaceChildren());
 
 // ---------- Contact dialog ----------
 const dialog = $('contact');
