@@ -81,51 +81,53 @@
           <p class="price" id="product-price"></p>
           <button class="btn" type="button" disabled>Coming soon</button>
         </div>
-        <div class="filters" id="shop-filters" role="group" aria-label="Filter by category"></div>
-        <div class="products scroll" id="shop-products"></div>
       </div>
     </section>
 
+    <!-- The sidebar follows the current view: info tabs for Music, albums for Gallery, the catalogue for Shop. -->
     <aside class="side">
-      <div class="tabs" role="tablist" aria-label="Info">
-        <button role="tab" id="tab-updates" aria-controls="panel-updates" aria-selected="true">Updates</button>
-        <button role="tab" id="tab-band" aria-controls="panel-band" aria-selected="false" tabindex="-1">Band</button>
-        <button role="tab" id="tab-press" aria-controls="panel-press" aria-selected="false" tabindex="-1">Press</button>
+        <div class="side-pane" id="side-music">
+        <div class="tabs" role="tablist" aria-label="Info">
+          <button role="tab" id="tab-updates" aria-controls="panel-updates" aria-selected="true">Updates</button>
+          <button role="tab" id="tab-band" aria-controls="panel-band" aria-selected="false" tabindex="-1">Band</button>
+        </div>
+
+        <section class="tabpanel scroll" id="panel-updates" role="tabpanel" aria-labelledby="tab-updates">
+          <h2 class="eyebrow first">News</h2>
+          <div id="posts" class="feed"><p class="muted">Loading updates…</p></div>
+        </section>
+
+        <section class="tabpanel scroll" id="panel-band" role="tabpanel" aria-labelledby="tab-band" hidden>
+          <p class="lede">Traditional heavy metal forged in Toronto. Twin-edged riffs, galloping rhythm and
+            high-steel vocals in the spirit of the NWOBHM and the speed metal underground.</p>
+          <p>Debut LP <em>No Fear to Persevere</em> (2018) on No Remorse Records. Back in 2023 after a
+            break, with <em>Demonstration of Force</em> out in 2026.</p>
+          <h2 class="eyebrow">Lineup</h2>
+          <ul class="lineup">
+            <li><span>Inti Paredes</span><small>Guitars, Vocals</small></li>
+            <li><span>Aidan Morris</span><small>Bass</small></li>
+            <li><span>Matthew Armstrong</span><small>Drums</small></li>
+          </ul>
+          <dl class="facts">
+            <div><dt>Origin</dt><dd>Toronto, ON</dd></div>
+            <div><dt>Formed</dt><dd>2012</dd></div>
+            <div><dt>Label</dt><dd>No Remorse Records</dd></div>
+          </dl>
+        </section>
       </div>
 
-      <section class="tabpanel scroll" id="panel-updates" role="tabpanel" aria-labelledby="tab-updates">
-        <h2 class="eyebrow first">News</h2>
-        <div id="posts" class="feed"><p class="muted">Loading updates…</p></div>
-        <h2 class="eyebrow">Upcoming dates</h2>
-        <div id="shows" class="list"><p class="muted">Loading dates…</p></div>
-      </section>
+      <div class="side-pane" id="side-gallery" hidden>
+        <h2 class="side-head eyebrow">Albums</h2>
+        <div class="albums scroll" id="gallery-albums" role="group" aria-label="Filter photos by album"></div>
+      </div>
 
-      <section class="tabpanel scroll" id="panel-band" role="tabpanel" aria-labelledby="tab-band" hidden>
-        <p class="lede">Traditional heavy metal forged in Toronto. Twin-edged riffs, galloping rhythm and
-          high-steel vocals in the spirit of the NWOBHM and the speed metal underground.</p>
-        <p>Debut LP <em>No Fear to Persevere</em> (2018) on No Remorse Records. Back in 2023 after a
-          break, with <em>Demonstration of Force</em> out in 2026.</p>
-        <h2 class="eyebrow">Lineup</h2>
-        <ul class="lineup">
-          <li><span>Inti Paredes</span><small>Guitars, Vocals</small></li>
-          <li><span>Aidan Morris</span><small>Bass</small></li>
-          <li><span>Matthew Armstrong</span><small>Drums</small></li>
-        </ul>
-        <dl class="facts">
-          <div><dt>Origin</dt><dd>Toronto, ON</dd></div>
-          <div><dt>Formed</dt><dd>2012</dd></div>
-          <div><dt>Label</dt><dd>No Remorse Records</dd></div>
-        </dl>
-      </section>
-
-      <section class="tabpanel scroll" id="panel-press" role="tabpanel" aria-labelledby="tab-press" hidden>
-        <p class="lede">Festivals, venues, interviews and label inquiries.</p>
-        <div class="actions stack">
-          <button class="btn primary" type="button" data-open-contact>Send an inquiry</button>
-          <a class="btn" href="/downloads/manacle-electronic-press-kit.pdf" download>Download press kit</a>
+      <div class="side-pane" id="side-shop" hidden>
+        <h2 class="side-head eyebrow">Categories</h2>
+        <div class="side-body scroll">
+          <div class="filters" id="shop-filters" role="group" aria-label="Filter by category"></div>
+          <div class="products" id="shop-products"></div>
         </div>
-        <img class="press-logo" src="/images/logo.png" alt="" loading="lazy">
-      </section>
+      </div>
     </aside>
 
     <footer class="bar">
