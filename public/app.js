@@ -22,6 +22,21 @@ const CATALOG = [
 ].map((r) => ({ ...r, tracks: r.tracks.map(([title, duration_seconds]) => ({ title, duration_seconds })) }));
 
 const $ = (id) => document.getElementById(id);
+
+// Resized copies sit next to each cover: <name>-600.webp and <name>-160.webp (thumbnails).
+const RESIZED = /^\/images\/(demonstration-of-force|no-fear-to-persevere|logo)\.webp$/;
+const COVER_SIZES = '(max-width: 900px) 90vw, 40vw';
+const thumb = (src) => (RESIZED.test(src) ? src.replace(/\.webp$/, '-160.webp') : src);
+function setCover(img, src) {
+  // srcset/sizes first, so the browser picks one file instead of fetching src too.
+  if (RESIZED.test(src) && !src.startsWith('/images/logo')) {
+    img.sizes = COVER_SIZES;
+    img.srcset = `${src.replace(/\.webp$/, '-600.webp')} 600w, ${src} 1200w`;
+  } else {
+    img.removeAttribute('srcset');
+  }
+  img.src = src;
+}
 const el = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
   node.append(...children.filter((c) => c != null && c !== false));
@@ -88,7 +103,7 @@ new ResizeObserver(() => {
 function feature(index) {
   const r = releases[index];
   current = index;
-  $('feature-cover').src = r.cover_art_url ?? '/images/logo.png';
+  setCover($('feature-cover'), r.cover_art_url ?? '/images/logo.webp');
   $('feature-cover').alt = `${r.title} cover art`;
   $('feature-meta').textContent = [r.release_year, r.kind].filter(Boolean).join(' · ');
   $('feature-title').textContent = r.title;
@@ -123,7 +138,7 @@ function feature(index) {
 function renderShelf() {
   $('shelf').replaceChildren(...releases.map((r, i) =>
     el('button', { type: 'button', onclick: () => feature(i) },
-      el('img', { src: r.cover_art_url ?? '/images/logo.png', alt: '', loading: 'lazy' }),
+      el('img', { src: thumb(r.cover_art_url ?? '/images/logo.webp'), alt: '', loading: 'lazy' }),
       el('strong', { textContent: r.title }), el('small', { textContent: String(r.release_year) }))));
   feature(0);
 }
@@ -254,7 +269,7 @@ for (const a of external.querySelectorAll('a')) a.addEventListener('click', () =
 const GALLERY = [
   { src: '/images/demonstration-of-force.webp', album: '2026', caption: 'Demonstration of Force (2026), cover art' },
   { src: '/images/no-fear-to-persevere.webp', album: '2018', caption: 'No Fear to Persevere (2018), cover art' },
-  { src: '/images/logo.png', album: 'Logos', caption: 'Manacle logo' },
+  { src: '/images/logo.webp', album: 'Logos', caption: 'Manacle logo' },
 ];
 // Year albums newest first, then named albums.
 const ALBUMS = ['All', ...[...new Set(GALLERY.map((g) => g.album))]
@@ -264,7 +279,7 @@ let galleryItems = GALLERY;
 
 function showPhoto(i) {
   const g = galleryItems[i];
-  $('gallery-image').src = g.src;
+  setCover($('gallery-image'), g.src);
   $('gallery-image').alt = g.caption;
   $('gallery-caption').textContent = g.caption;
   for (const [j, b] of [...$('gallery-thumbs').children].entries()) b.setAttribute('aria-current', String(j === i));
@@ -281,7 +296,7 @@ function renderGallery() {
   $('gallery-count').textContent = `· ${galleryAlbum === 'All' ? '' : `${galleryAlbum} · `}${galleryItems.length}`;
   $('gallery-thumbs').replaceChildren(...galleryItems.map((g, i) =>
     el('button', { type: 'button', ariaLabel: g.caption, onclick: () => showPhoto(i) },
-      el('img', { src: g.src, alt: '', loading: 'lazy' }))));
+      el('img', { src: thumb(g.src), alt: '', loading: 'lazy' }))));
   showPhoto(0);
 }
 
@@ -292,15 +307,15 @@ const PRODUCTS = [
     description: 'The 2026 EP. Three tracks of traditional heavy metal.' },
   { title: 'No Fear to Persevere', category: 'Music', format: 'LP', image: '/images/no-fear-to-persevere.webp',
     description: 'Debut full-length, released 2018 on No Remorse Records.' },
-  { title: 'Logo T-Shirt', category: 'Apparel', format: 'Shirt', image: '/images/logo.png',
+  { title: 'Logo T-Shirt', category: 'Apparel', format: 'Shirt', image: '/images/logo.webp',
     description: 'Classic Manacle logo shirt.' },
-  { title: 'Logo Patch', category: 'Accessories', format: 'Patch', image: '/images/logo.png',
+  { title: 'Logo Patch', category: 'Accessories', format: 'Patch', image: '/images/logo.webp',
     description: 'Woven logo patch for the battle vest.' },
 ];
 let shopCategory = 'All';
 
 function showProduct(p) {
-  $('product-image').src = p.image;
+  setCover($('product-image'), p.image);
   $('product-image').alt = p.title;
   $('product-category').textContent = `${p.category} · ${p.format}`;
   $('product-title').textContent = p.title;
@@ -316,7 +331,7 @@ function renderShop() {
   const items = PRODUCTS.filter((p) => shopCategory === 'All' || p.category === shopCategory);
   $('shop-products').replaceChildren(...items.map((p) =>
     el('button', { type: 'button', product: p, onclick: () => showProduct(p) },
-      el('img', { src: p.image, alt: '', loading: 'lazy' }),
+      el('img', { src: thumb(p.image), alt: '', loading: 'lazy' }),
       el('strong', { textContent: p.title }), el('small', { textContent: `${p.category} · ${p.format}` }))));
   if (items.length) showProduct(items[0]);
 }

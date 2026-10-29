@@ -12,10 +12,8 @@
   <meta property="og:type" content="website">
   <meta name="theme-color" content="#050507">
   <link rel="icon" href="/favicon.ico">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500;1,600&family=Inter:wght@400;500;700&display=swap">
-  <link rel="preconnect" href="https://bandcamp.com">
+  <link rel="preload" href="/fonts/inter-v20.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/cormorant-garamond-italic-v21.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
 </head>
@@ -31,7 +29,7 @@
           <a href="https://www.discogs.com/artist/6377354-Manacle-2" target="_blank" rel="noopener">Discogs ↗</a>
         </div>
       </details>
-      <a class="brand" href="#/" data-view="music" aria-label="Manacle home"><img src="/images/logo-header.webp" alt="Manacle" width="963" height="454"></a>
+      <a class="brand" href="#/" data-view="music" aria-label="Manacle home"><img src="/images/logo-header.webp" alt="Manacle" width="480" height="226"></a>
       <div class="top-end">
         <nav class="views" aria-label="Sections">
           <a href="#/" data-view="music" aria-current="page">Music</a>
@@ -43,7 +41,10 @@
     </header>
 
     <main class="stage view" id="view-music" aria-live="polite">
-      <figure class="cover"><img id="feature-cover" alt=""></figure>
+      <!-- First release's cover is in the HTML so the browser can fetch the LCP image before app.js runs. -->
+      <figure class="cover"><img id="feature-cover" alt="Demonstration of Force cover art" fetchpriority="high"
+        src="/images/demonstration-of-force.webp" srcset="/images/demonstration-of-force-600.webp 600w, /images/demonstration-of-force.webp 1200w"
+        sizes="(max-width: 900px) 90vw, 40vw" width="1200" height="1200"></figure>
       <section class="feature">
         <p class="eyebrow" id="feature-meta"></p>
         <h1 class="title" id="feature-title"></h1>
@@ -63,7 +64,7 @@
 
     <!-- Gallery and Shop reuse the music view's .cover frame so the featured image is identical in size. -->
     <section class="stage view gallery" id="view-gallery" aria-label="Gallery" hidden>
-      <figure class="cover"><img id="gallery-image" alt=""></figure>
+      <figure class="cover"><img id="gallery-image" alt="" loading="lazy"></figure>
       <div class="browser">
         <p class="eyebrow">Gallery <span class="muted" id="gallery-count"></span></p>
         <p class="caption" id="gallery-caption"></p>
@@ -72,7 +73,7 @@
     </section>
 
     <section class="stage view shop" id="view-shop" aria-label="Shop" hidden>
-      <figure class="cover"><img id="product-image" alt=""></figure>
+      <figure class="cover"><img id="product-image" alt="" loading="lazy"></figure>
       <div class="browser">
         <div class="product-info">
           <p class="eyebrow" id="product-category"></p>

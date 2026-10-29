@@ -10,10 +10,22 @@
   --indigo: #2d2b63;
   --violet: #8a86f0;
   --ember: #e0362c;
+  /* Blue-violet from the No Fear to Persevere artwork; white text on it passes WCAG AA (6.9:1). */
+  --royal: #4a4fb0;
+  --royal-hi: #5a60c8;
   --gold: #c9a43a;
   --serif: "Cormorant Garamond", "Times New Roman", Georgia, serif;
   --sans: Inter, "Helvetica Neue", Arial, system-ui, sans-serif;
   --gap: clamp(10px, 1.1vw, 16px);
+}
+/* Self-hosted (SIL OFL) latin subsets; both are variable fonts covering the weights used. */
+@font-face {
+  font-family: "Cormorant Garamond"; font-style: italic; font-weight: 500 600; font-display: swap;
+  src: url("/fonts/cormorant-garamond-italic-v21.woff2") format("woff2");
+}
+@font-face {
+  font-family: Inter; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url("/fonts/inter-v20.woff2") format("woff2");
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -65,7 +77,9 @@ em { font-family: var(--serif); font-size: 1.08em; }
   gap: clamp(12px, 2vw, 28px); padding: 0 4px 6px; border-bottom: 1px solid var(--line);
 }
 .brand { justify-self: center; }
-.brand img { height: clamp(56px, 9.5vh, 100px); width: auto; mix-blend-mode: screen; }
+/* max-height + auto size: when the column is too narrow the logo shrinks in both directions instead of squashing. */
+.brand { min-width: 0; }
+.brand img { width: auto; height: auto; max-width: 100%; max-height: clamp(56px, 9.5vh, 100px); mix-blend-mode: screen; }
 .views, .top-end { display: flex; align-items: center; gap: 4px; }
 .top-end { justify-self: end; }
 .views a, .menu summary, .menu-list a {
@@ -263,8 +277,8 @@ body.dock-open .app { padding-bottom: calc(var(--dock-h) + 2 * var(--gap)); tran
   transition: background .15s, color .15s;
 }
 .btn:hover, .btn:focus-visible { background: var(--bone); color: var(--void); }
-.btn.primary { background: var(--ember); border-color: var(--ember); color: #fff; }
-.btn.primary:hover, .btn.primary:focus-visible { background: #ff4b3f; border-color: #ff4b3f; color: #fff; }
+.btn.primary { background: var(--royal); border-color: var(--royal); color: #fff; }
+.btn.primary:hover, .btn.primary:focus-visible { background: var(--royal-hi); border-color: var(--royal-hi); color: #fff; }
 .btn.small { min-height: 32px; padding: 0 12px; font-size: .64rem; }
 
 /* ---------- Side (tabs) ---------- */
@@ -305,7 +319,7 @@ body.dock-open .app { padding-bottom: calc(var(--dock-h) + 2 * var(--gap)); tran
 .feed { display: grid; }
 .post { padding: 14px 0; border-bottom: 1px solid var(--line); }
 .post:first-child { padding-top: 0; }
-.post time { display: block; font: 700 .6rem var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--ember); margin-bottom: 4px; }
+.post time { display: block; font: 700 .6rem var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--violet); margin-bottom: 4px; }
 .post h3 { margin: 0 0 6px; font: italic 600 1.2rem/1.15 var(--serif); text-transform: uppercase; }
 .tabpanel .post p { margin: 0 0 8px; }
 
