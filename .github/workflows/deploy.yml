@@ -1,0 +1,85 @@
+name: Deploy Production Application
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  ci-check:
+    name: Verify Tests & Build Before Deploy
+    uses: ./.github/workflows/ci.yml
+
+  deploy-container:
+    name: Build & Deploy Container to Production
+    needs: ci-check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata (tags, labels) for Docker
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest
+            type=sha,format=short
+
+      - name: Build and Push Docker Image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # --- Deployment Trigger Step (Choose target: VPS SSH or Fly.io) ---
+      - name: Deploy to VPS / Host via SSH
+        if: ${{ env.DEPLOY_SSH_HOST != '' }}
+        env:
+          DEPLOY_SSH_HOST: ${{ secrets.SSH_HOST }}
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            cd /opt/manacle
+            docker compose pull
+            docker compose up -d --remove-orphans
+            docker compose exec -T app php artisan optimize:clear
+            docker compose exec -T app php artisan config:cache
+            docker compose exec -T app php artisan route:cache
+            docker compose exec -T app php artisan view:cache
+            docker compose exec -T app php artisan migrate --force
+
+      # --- Cloudflare Edge Cache Purge Step ---
+      - name: Purge Cloudflare Edge Cache
+        if: ${{ env.CF_ZONE_ID != '' }}
+        env:
+          CF_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          curl -X POST "https://api.cloudflare.com/client/v4/zones/${CF_ZONE_ID}/purge_cache" \
+               -H "Authorization: Bearer ${CF_TOKEN}" \
+               -H "Content-Type: application/json" \
+               --data '{"purge_everything":true}'
