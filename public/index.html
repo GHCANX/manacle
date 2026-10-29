@@ -88,12 +88,15 @@
 
     <aside class="side">
       <div class="tabs" role="tablist" aria-label="Info">
-        <button role="tab" id="tab-live" aria-controls="panel-live" aria-selected="true">Live</button>
+        <button role="tab" id="tab-updates" aria-controls="panel-updates" aria-selected="true">Updates</button>
         <button role="tab" id="tab-band" aria-controls="panel-band" aria-selected="false" tabindex="-1">Band</button>
         <button role="tab" id="tab-press" aria-controls="panel-press" aria-selected="false" tabindex="-1">Press</button>
       </div>
 
-      <section class="tabpanel scroll" id="panel-live" role="tabpanel" aria-labelledby="tab-live">
+      <section class="tabpanel scroll" id="panel-updates" role="tabpanel" aria-labelledby="tab-updates">
+        <h2 class="eyebrow first">News</h2>
+        <div id="posts" class="feed"><p class="muted">Loading updates…</p></div>
+        <h2 class="eyebrow">Upcoming dates</h2>
         <div id="shows" class="list"><p class="muted">Loading dates…</p></div>
       </section>
 

@@ -168,6 +168,31 @@ async function loadShows() {
   }
 }
 
+// ---------- Updates feed ----------
+// Shown until posts are added to the D1 `posts` table.
+const POSTS = [
+  { published_at: '2026', title: 'Demonstration of Force out now',
+    body: 'Our new EP is streaming and available on Bandcamp.',
+    link_url: `${BANDCAMP}/album/demonstration-of-force`, link_label: 'Listen on Bandcamp' },
+];
+
+function renderPost(p) {
+  // A bare year ('2026') is shown as-is; full dates as 'Oct 29, 2026'.
+  const date = p.published_at.length === 4 ? p.published_at
+    : new Date(`${p.published_at.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' });
+  return el('article', { className: 'post' },
+    el('time', { dateTime: p.published_at, textContent: date }),
+    el('h3', { textContent: p.title }),
+    el('p', { textContent: p.body }),
+    link(p.link_url, p.link_label || 'Read more', 'link-btn'));
+}
+
+async function loadPosts() {
+  let rows = [];
+  try { rows = await getJSON('/api/posts'); } catch { /* fall back to built-in posts */ }
+  $('posts').replaceChildren(...(rows.length ? rows : POSTS).map(renderPost));
+}
+
 // Audio uploaded to the R2 bucket as "<release-slug>/<NN>.mp3" is picked up automatically
 // (e.g. demonstration-of-force/01.mp3). A track's own audio_url from D1 takes precedence.
 const slugify = (t) => t.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -328,3 +353,4 @@ renderShop();
 showView();
 loadReleases();
 loadShows();
+loadPosts();
