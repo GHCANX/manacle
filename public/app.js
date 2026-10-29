@@ -21,11 +21,6 @@ const CATALOG = [
   },
 ].map((r) => ({ ...r, tracks: r.tracks.map(([title, duration_seconds]) => ({ title, duration_seconds })) }));
 
-const STATUS_LABEL = {
-  upcoming: 'Upcoming', selling_fast: 'Selling fast', sold_out: 'Sold out',
-  confirmed: 'Confirmed', cancelled: 'Cancelled',
-};
-
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
@@ -133,41 +128,6 @@ function renderShelf() {
   feature(0);
 }
 
-// ---------- Shows ----------
-function renderShow(s) {
-  const d = new Date(`${s.date}T00:00:00Z`);
-  const opts = { timeZone: 'UTC' };
-  return el('article', { className: 'show' },
-    el('div', { className: 'date' },
-      el('small', { textContent: d.toLocaleDateString('en-US', { ...opts, month: 'short' }).toUpperCase() }),
-      d.toLocaleDateString('en-US', { ...opts, day: '2-digit' })),
-    el('div', { className: 'where' },
-      el('strong', { textContent: s.venue }), el('span', { textContent: `${s.city}, ${s.country}` })),
-    el('div', { className: 'actions' },
-      el('span', { className: `badge ${s.status}`, textContent: STATUS_LABEL[s.status] ?? s.status }),
-      link(s.ticket_url, 'Tickets', 'btn small primary'),
-      link(s.rsvp_url, 'RSVP')));
-}
-
-function emptyShows() {
-  return el('div', { className: 'empty' },
-    el('strong', { textContent: 'New dates soon' }),
-    el('p', { className: 'muted', textContent: 'Promoters and festivals: bring Manacle to your stage.' }),
-    el('button', { className: 'btn primary', type: 'button', textContent: 'Book the band', onclick: openContact }));
-}
-
-async function loadShows() {
-  const root = $('shows');
-  try {
-    const rows = await getJSON('/api/shows');
-    root.replaceChildren(...(rows.length
-      ? rows.map(renderShow)
-      : [emptyShows()]));
-  } catch {
-    root.replaceChildren(emptyShows());
-  }
-}
-
 // ---------- Updates feed ----------
 // Shown until posts are added to the D1 `posts` table.
 const POSTS = [
@@ -270,7 +230,10 @@ const VIEWS = ['music', 'gallery', 'shop'];
 function showView() {
   const name = location.hash.replace(/^#\/?/, '') || 'music';
   const view = VIEWS.includes(name) ? name : 'music';
-  for (const v of VIEWS) $(`view-${v}`).hidden = v !== view;
+  for (const v of VIEWS) {
+    $(`view-${v}`).hidden = v !== view;
+    $(`side-${v}`).hidden = v !== view;
+  }
   for (const a of document.querySelectorAll('.views [data-view]')) {
     if (a.dataset.view === view) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
@@ -287,15 +250,21 @@ external.addEventListener('keydown', (e) => {
 for (const a of external.querySelectorAll('a')) a.addEventListener('click', () => { external.open = false; });
 
 // ---------- Gallery ----------
-// Add band photos to public/images/gallery/ and list them here.
+// Add band photos to public/images/gallery/ and list them here; `album` drives the sidebar filter.
 const GALLERY = [
-  { src: '/images/demonstration-of-force.webp', caption: 'Demonstration of Force (2026), cover art' },
-  { src: '/images/no-fear-to-persevere.webp', caption: 'No Fear to Persevere (2018), cover art' },
-  { src: '/images/logo.png', caption: 'Manacle logo' },
+  { src: '/images/demonstration-of-force.webp', album: '2026', caption: 'Demonstration of Force (2026), cover art' },
+  { src: '/images/no-fear-to-persevere.webp', album: '2018', caption: 'No Fear to Persevere (2018), cover art' },
+  { src: '/images/logo-header.webp', album: 'Logos', caption: 'Manacle logo' },
+  { src: '/images/logo.png', album: 'Logos', caption: 'Manacle logo, full' },
 ];
+// Year albums newest first, then named albums.
+const ALBUMS = ['All', ...[...new Set(GALLERY.map((g) => g.album))]
+  .sort((a, b) => (/^\d+$/.test(b) - /^\d+$/.test(a)) || b.localeCompare(a))];
+let galleryAlbum = 'All';
+let galleryItems = GALLERY;
 
 function showPhoto(i) {
-  const g = GALLERY[i];
+  const g = galleryItems[i];
   $('gallery-image').src = g.src;
   $('gallery-image').alt = g.caption;
   $('gallery-caption').textContent = g.caption;
@@ -303,8 +272,15 @@ function showPhoto(i) {
 }
 
 function renderGallery() {
-  $('gallery-count').textContent = `· ${GALLERY.length}`;
-  $('gallery-thumbs').replaceChildren(...GALLERY.map((g, i) =>
+  $('gallery-albums').replaceChildren(...ALBUMS.map((a) => {
+    const n = a === 'All' ? GALLERY.length : GALLERY.filter((g) => g.album === a).length;
+    return el('button', { type: 'button', ariaPressed: String(a === galleryAlbum),
+      onclick: () => { galleryAlbum = a; renderGallery(); } },
+    el('span', { textContent: a }), el('small', { textContent: String(n) }));
+  }));
+  galleryItems = GALLERY.filter((g) => galleryAlbum === 'All' || g.album === galleryAlbum);
+  $('gallery-count').textContent = `· ${galleryAlbum === 'All' ? '' : `${galleryAlbum} · `}${galleryItems.length}`;
+  $('gallery-thumbs').replaceChildren(...galleryItems.map((g, i) =>
     el('button', { type: 'button', ariaLabel: g.caption, onclick: () => showPhoto(i) },
       el('img', { src: g.src, alt: '', loading: 'lazy' }))));
   showPhoto(0);
@@ -352,5 +328,4 @@ renderGallery();
 renderShop();
 showView();
 loadReleases();
-loadShows();
 loadPosts();

@@ -266,8 +266,21 @@ body.dock-open .app { padding-bottom: calc(var(--dock-h) + 2 * var(--gap)); tran
 .btn.small { min-height: 32px; padding: 0 12px; font-size: .64rem; }
 
 /* ---------- Side (tabs) ---------- */
-.side { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); border: 1px solid var(--line); background: var(--panel); }
-.tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); }
+.side { min-height: 0; display: grid; border: 1px solid var(--line); background: var(--panel); }
+.side-pane { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.side-pane[hidden] { display: none; }
+.side-head { padding: 16px clamp(14px, 1.4vw, 20px) 14px; border-bottom: 1px solid var(--line); }
+.side-body { padding: clamp(14px, 1.4vw, 20px); display: grid; gap: 14px; align-content: start; }
+.albums { padding: 8px; display: grid; gap: 2px; align-content: start; }
+.albums button {
+  all: unset; cursor: pointer; display: flex; justify-content: space-between; align-items: baseline; padding: 12px;
+  border-left: 2px solid transparent; font: italic 600 1.15rem var(--serif); text-transform: uppercase; color: var(--ash);
+}
+.albums button small { font: .7rem ui-monospace, monospace; color: var(--ash); }
+.albums button:hover, .albums button:focus-visible { color: var(--bone); background: rgb(236 235 230 / .04); }
+.albums button:focus-visible { outline: 1px solid var(--violet); }
+.albums button[aria-pressed="true"] { color: var(--bone); border-left-color: var(--ember); background: rgb(224 54 44 / .08); }
+.tabs { display: grid; grid-template-columns: repeat(2, 1fr); border-bottom: 1px solid var(--line); }
 .tabs button {
   all: unset; cursor: pointer; text-align: center; padding: 14px 0;
   font: 600 .72rem var(--sans); letter-spacing: .2em; text-transform: uppercase; color: var(--ash);
@@ -285,18 +298,7 @@ body.dock-open .app { padding-bottom: calc(var(--dock-h) + 2 * var(--gap)); tran
 .facts div { background: var(--panel); padding: 10px; }
 .facts dt { font-size: .62rem; letter-spacing: .18em; text-transform: uppercase; color: var(--ash); }
 .facts dd { margin: 4px 0 0; font-size: .82rem; }
-.press-logo { margin-top: 24px; width: 100%; opacity: .25; mix-blend-mode: screen; }
 
-.list { display: grid; gap: 10px; }
-.show { display: grid; grid-template-columns: 3rem 1fr; gap: 6px 14px; padding: 12px; border: 1px solid var(--line); background: rgb(5 5 7 / .6); }
-.show .date { grid-row: span 2; text-align: center; font: italic 600 1.7rem/1 var(--serif); }
-.show .date small { display: block; font: 700 .6rem var(--sans); letter-spacing: .16em; color: var(--ember); margin-bottom: 2px; }
-.show .where strong { display: block; }
-.show .where span { color: var(--ash); font-size: .8rem; }
-.show .actions { grid-column: 2; gap: 6px; }
-.badge { font-size: .6rem; letter-spacing: .12em; text-transform: uppercase; padding: 4px 7px; border: 1px solid var(--line-2); color: var(--ash); }
-.badge.selling_fast { color: var(--gold); border-color: var(--gold); }
-.badge.sold_out, .badge.cancelled { text-decoration: line-through; }
 .tabpanel .eyebrow.first { margin-top: 0; }
 .feed { display: grid; }
 .post { padding: 14px 0; border-bottom: 1px solid var(--line); }
@@ -304,9 +306,6 @@ body.dock-open .app { padding-bottom: calc(var(--dock-h) + 2 * var(--gap)); tran
 .post time { display: block; font: 700 .6rem var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--ember); margin-bottom: 4px; }
 .post h3 { margin: 0 0 6px; font: italic 600 1.2rem/1.15 var(--serif); text-transform: uppercase; }
 .tabpanel .post p { margin: 0 0 8px; }
-.empty { display: grid; gap: 14px; padding: 18px; border: 1px dashed var(--line-2); text-align: center; }
-.empty strong { font: italic 600 1.5rem/1.1 var(--serif); text-transform: uppercase; }
-.empty p { margin: 0; }
 
 /* ---------- Footer ---------- */
 .bar { display: flex; justify-content: space-between; font-size: .66rem; letter-spacing: .18em; text-transform: uppercase; color: var(--ash); padding: 0 4px; }
@@ -351,7 +350,7 @@ input:focus, select:focus, textarea:focus { outline: 1px solid var(--violet); bo
   .views { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; }
   .stage { grid-template-columns: minmax(0, 1fr); }
   .cover img { width: 100%; }
-  .side .tabpanel { max-height: 70vh; }
+  .side .tabpanel, .side .scroll { max-height: 70vh; }
   .grid2 { grid-template-columns: 1fr; }
   :root { --dock-h: 112px; }
   .dock-inner {
