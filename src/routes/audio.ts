@@ -50,17 +50,35 @@ export async function getAudio(request: Request, env: Env, key: string): Promise
   return new Response(object.body, { headers });
 }
 
-const AUDIO_FILE = /^([a-z0-9-]+)\/(\d{1,3})\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i;
+const AUDIO_EXT = /\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i;
 
-/** Maps bucket keys laid out as "<release-slug>/<NN>.<ext>" to { "<release-slug>/<N>": "/audio/<key>" }.
- *  Keys that don't follow the layout are ignored. */
+/** Same rule as the client's slugify(): lower case, runs of non-alphanumerics become "-". */
+export const slugify = (t: string) =>
+  t.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/** Works out { release slug, track number } from a bucket key. Accepts:
+ *    "<Artist> - <Album> - NN <Title>.mp3"   (album taken from the filename, any folder)
+ *    "<folder>/NN<anything>.mp3"             (album taken from the folder, e.g. "demonstration-of-force/01.mp3") */
+export function parseAudioKey(key: string): { release: string; track: number } | null {
+  if (!AUDIO_EXT.test(key)) return null;
+  const parts = key.split('/');
+  const name = parts.pop()!.replace(AUDIO_EXT, '');
+
+  const tagged = name.match(/^.+? - (.+?) - (\d{1,3})(?:\D|$)/);
+  if (tagged) return { release: slugify(tagged[1]), track: Number(tagged[2]) };
+
+  const numbered = name.match(/^(\d{1,3})(?:\D|$)/);
+  if (numbered && parts.length) return { release: slugify(parts[parts.length - 1]), track: Number(numbered[1]) };
+  return null;
+}
+
+/** Maps bucket keys to { "<release-slug>/<N>": "/audio/<key>" }. Keys it can't place are ignored. */
 export function audioIndex(keys: string[]): Record<string, string> {
   const index: Record<string, string> = {};
   for (const key of [...keys].sort()) {
-    const m = key.match(AUDIO_FILE);
-    if (!m) continue;
-    const id = `${m[1].toLowerCase()}/${Number(m[2])}`;
-    index[id] ??= `/audio/${key.split('/').map(encodeURIComponent).join('/')}`;
+    const t = parseAudioKey(key);
+    if (!t || !t.release) continue;
+    index[`${t.release}/${t.track}`] ??= `/audio/${key.split('/').map(encodeURIComponent).join('/')}`;
   }
   return index;
 }
