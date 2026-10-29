@@ -254,8 +254,7 @@ for (const a of external.querySelectorAll('a')) a.addEventListener('click', () =
 const GALLERY = [
   { src: '/images/demonstration-of-force.webp', album: '2026', caption: 'Demonstration of Force (2026), cover art' },
   { src: '/images/no-fear-to-persevere.webp', album: '2018', caption: 'No Fear to Persevere (2018), cover art' },
-  { src: '/images/logo-header.webp', album: 'Logos', caption: 'Manacle logo' },
-  { src: '/images/logo.png', album: 'Logos', caption: 'Manacle logo, full' },
+  { src: '/images/logo.png', album: 'Logos', caption: 'Manacle logo' },
 ];
 // Year albums newest first, then named albums.
 const ALBUMS = ['All', ...[...new Set(GALLERY.map((g) => g.album))]
