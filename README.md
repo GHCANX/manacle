@@ -2,9 +2,9 @@
 
 Serverless site for the heavy metal band **MANACLE** (Toronto), running entirely on Cloudflare:
 
-- **Cloudflare Worker + static assets** — `public/` served at the edge, `src/index.ts` handles the API and domain redirects
+- **Cloudflare Pages (advanced mode)** — `public/` served at the edge, `src/index.ts` (bundled to `_worker.js`) handles the API and domain redirects
 - **Cloudflare D1** — shows, releases, tracks, inquiries
-- **Cloudflare Workers Builds** — builds, migrates and deploys on push to `main`
+- **Cloudflare Pages Git integration** — builds and deploys on push to `main`
 - **GitHub Actions** — checks only (typecheck, tests, build, migration dry-run). No Cloudflare secrets in GitHub.
 
 No Docker. Everything runs on Node.js 22+ and Wrangler.
@@ -49,39 +49,57 @@ Open http://localhost:8787. `npm run check` runs typecheck + tests; `npm run db:
 
 `manacle.net` is canonical (`SITE_CANONICAL_URL`). Requests to `manacleband.com`, `www.manacleband.com`
 and `www.manacle.net` (and plain http) get a **301** to `https://manacle.net`, path and query string preserved
-(`src/canonical.ts`, `ALIAS_HOSTS`). `*.workers.dev` previews and localhost are never redirected.
+(`src/canonical.ts`, `ALIAS_HOSTS`). `*.pages.dev` previews and localhost are never redirected.
 
 ---
 
-## Configuration — all in Cloudflare
+## Configuration — all in Cloudflare (Pages project)
 
-### Bindings and variables
+`npm run build` writes `dist/`: the static site plus `dist/_worker.js` (Pages "advanced mode"),
+which runs `src/index.ts` in front of every request. Pages ignores `wrangler.jsonc`; that file is
+only used for local dev and migrations. Bindings and variables live on the Pages project.
 
-| Name | Type | Where it's set |
+### Workers & Pages → manacle → Settings
+
+**Build configuration**
+
+| Setting | Value |
+|---|---|
+| Framework preset | None |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+
+**Bindings** — add a **D1 database** binding: variable name `DB` → `manacle-db`
+(for both Production and Preview).
+
+**Variables and Secrets** (runtime)
+
+| Name | Value |
+|---|---|
+| `SITE_CANONICAL_URL` | `https://manacle.net` |
+| `CONTACT_RECIPIENT_EMAIL` | e.g. `booking@manacle.net` |
+
+**Build variables** (optional, enables automatic D1 migrations on `main` builds)
+
+| Name | Type | Value |
 |---|---|---|
-| `env.DB` | D1 database `manacle-db` | `wrangler.jsonc` (`database_id` is an identifier, not a secret) |
-| `env.ASSETS` | Static assets | `wrangler.jsonc` |
-| `env.SITE_CANONICAL_URL` | Variable — `https://manacle.net` | Cloudflare dashboard |
-| `env.CONTACT_RECIPIENT_EMAIL` | Variable — e.g. `booking@manacle.net` | Cloudflare dashboard |
+| `CLOUDFLARE_API_TOKEN` | Secret | API token with **Account › D1: Edit** |
+| `CLOUDFLARE_ACCOUNT_ID` | Text | your account ID |
 
-`keep_vars: true` in `wrangler.jsonc` stops deploys from wiping variables set in the dashboard.
-Local values go in `.dev.vars` (gitignored).
+Without them, apply migrations yourself once per new migration:
 
-### One-time setup
+```bash
+npx wrangler d1 migrations apply DB --remote
+```
 
-1. **Workers & Pages → manacle → Settings → Variables and Secrets**: add `SITE_CANONICAL_URL` = `https://manacle.net`
-   and `CONTACT_RECIPIENT_EMAIL`. Use type *Secret* for anything sensitive added later (API keys).
-2. **Workers & Pages → manacle → Settings → Build** (the Git connection to this repo):
-   - Build command: `npm ci && npm test`
-   - Deploy command: `npm run deploy` (applies pending D1 migrations, then `wrangler deploy`)
-   - Production branch: `main`. Workers Builds provides its own API token; nothing to add in GitHub.
-3. (Optional) seed production once:
-   ```bash
-   npx wrangler d1 execute DB --remote --file=./seeds/seed.sql
-   ```
-4. **Domains**: in **Workers & Pages → manacle → Settings → Domains & Routes** add custom domains
-   `manacle.net`, `www.manacle.net`, `manacleband.com`, `www.manacleband.com` (both zones must be on Cloudflare).
-   The Worker does the 301s.
+(Optional) seed production once:
+
+```bash
+npx wrangler d1 execute DB --remote --file=./seeds/seed.sql
+```
+
+**Custom domains**: add `manacle.net`, `www.manacle.net`, `manacleband.com`, `www.manacleband.com`.
+The worker does the 301s to `https://manacle.net`.
 
 ### Adding a migration
 
@@ -89,4 +107,4 @@ Local values go in `.dev.vars` (gitignored).
 npx wrangler d1 migrations create DB describe_change
 ```
 
-Edit the new file in `migrations/`, test with `npm run db:migrate:local`, commit. The next Cloudflare deploy applies it.
+Edit the new file in `migrations/`, test with `npm run db:migrate:local`, commit. The next `main` build applies it (if the build token is set), or run the command above.

@@ -1,5 +1,5 @@
-// Bindings come from wrangler.jsonc; SITE_CANONICAL_URL and CONTACT_RECIPIENT_EMAIL are set in
-// the Cloudflare dashboard (Worker → Settings → Variables and Secrets), or .dev.vars locally.
+// Bindings (DB) and variables are set on the Pages project in the Cloudflare dashboard;
+// locally they come from wrangler.jsonc and .dev.vars.
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;

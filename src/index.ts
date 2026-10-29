@@ -5,6 +5,9 @@ import { postInquiry } from './routes/inquiries';
 import { getReleases } from './routes/releases';
 import { getShows } from './routes/shows';
 
+// Used when SITE_CANONICAL_URL isn't configured on the deployment.
+const DEFAULT_CANONICAL_URL = 'https://manacle.net';
+
 const SECURITY_HEADERS: Record<string, string> = {
   'strict-transport-security': 'max-age=31536000; includeSubDomains; preload',
   'x-content-type-options': 'nosniff',
@@ -17,17 +20,27 @@ async function route(request: Request, env: Env): Promise<Response> {
   const { pathname } = new URL(request.url);
   const method = request.method;
 
-  if (pathname === '/api/shows' && method === 'GET') return getShows(request, env);
-  if (pathname === '/api/releases' && method === 'GET') return getReleases(env);
-  if (pathname === '/api/inquiries' && method === 'POST') return postInquiry(request, env);
-  if (pathname.startsWith('/api/')) return json({ error: 'Not found' }, { status: 404 });
+  if (pathname.startsWith('/api/')) {
+    try {
+      if (pathname === '/api/shows' && method === 'GET') return await getShows(request, env);
+      if (pathname === '/api/releases' && method === 'GET') return await getReleases(env);
+      if (pathname === '/api/inquiries' && method === 'POST') return await postInquiry(request, env);
+    } catch (err) {
+      console.error(err);
+      return json({ error: 'Service unavailable' }, { status: 503 });
+    }
+    return json({ error: 'Not found' }, { status: 404 });
+  }
 
   return env.ASSETS.fetch(request);
 }
 
 export default {
   async fetch(request, env): Promise<Response> {
-    const target = canonicalRedirect(request.url, env.SITE_CANONICAL_URL);
+    const target = canonicalRedirect(
+      request.url,
+      env.SITE_CANONICAL_URL || DEFAULT_CANONICAL_URL,
+    );
     if (target) return Response.redirect(target, 301);
 
     const response = await route(request, env);
