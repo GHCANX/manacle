@@ -1,7 +1,7 @@
 name: CI
 
-# Checks only. Deploys, D1 migrations, variables and secrets are all handled by Cloudflare
-# Workers Builds (Git integration) — no Cloudflare credentials are stored in GitHub.
+# Checks only. Deploys, variables and secrets are handled by the Cloudflare Pages Git
+# integration — no Cloudflare credentials are stored in GitHub.
 on:
   push:
     branches: [main]
