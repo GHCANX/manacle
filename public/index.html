@@ -12,73 +12,88 @@
   <meta property="og:type" content="website">
   <meta name="theme-color" content="#050507">
   <link rel="icon" href="/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500;1,600&family=Inter:wght@400;500;700&display=swap">
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
   <div class="app">
 
-    <!-- Rail: identity, bio, outbound links -->
-    <aside class="rail panel">
-      <h1 class="logo"><img src="/images/logo.png" alt="Manacle" width="1020" height="501"></h1>
-      <p class="kicker">Heavy Metal &bull; Toronto &bull; Est. 2012</p>
-      <div class="bio scroll">
-        <p>Traditional heavy metal forged in Toronto. Twin-edged riffs, galloping rhythm and
-          high-steel vocals in the spirit of the NWOBHM and the speed metal underground.</p>
-        <p>Debut LP <em>No Fear to Persevere</em> (2018) on No Remorse Records. Back in 2023
-          after a break, with <em>Demonstration of Force</em> out in 2026.</p>
-      </div>
-      <h2 class="label">Lineup</h2>
-      <ul class="lineup">
-        <li><span>Inti Paredes</span><small>Guitars, Vocals</small></li>
-        <li><span>Aidan Morris</span><small>Bass</small></li>
-        <li><span>Matthew Armstrong</span><small>Drums</small></li>
-      </ul>
-      <nav class="chips" aria-label="Elsewhere">
-        <a class="chip bc" href="https://manacleheavymetal.bandcamp.com/music" target="_blank" rel="noopener">Bandcamp</a>
-        <a class="chip" href="https://www.metal-archives.com/bands/Manacle/3540371077" target="_blank" rel="noopener">Metal Archives</a>
-        <a class="chip" href="https://www.discogs.com/artist/6377354-Manacle-2" target="_blank" rel="noopener">Discogs</a>
+    <header class="top">
+      <a class="brand" href="/" aria-label="Manacle home"><img src="/images/logo.png" alt="Manacle" width="1020" height="501"></a>
+      <p class="tagline">Heavy Metal <i>·</i> Toronto <i>·</i> Est. 2012</p>
+      <nav class="links" aria-label="Elsewhere">
+        <a href="https://manacleheavymetal.bandcamp.com/music" target="_blank" rel="noopener">Bandcamp</a>
+        <a href="https://www.metal-archives.com/bands/Manacle/3540371077" target="_blank" rel="noopener">Metal Archives</a>
+        <a href="https://www.discogs.com/artist/6377354-Manacle-2" target="_blank" rel="noopener">Discogs</a>
       </nav>
-    </aside>
+      <button class="btn primary" type="button" data-open-contact>Booking</button>
+    </header>
 
-    <!-- Stage: featured release -->
-    <main class="stage panel" id="stage" aria-live="polite">
+    <main class="stage" aria-live="polite">
+      <div class="backdrop" id="backdrop" aria-hidden="true"></div>
       <figure class="cover"><img id="feature-cover" alt=""></figure>
       <section class="feature">
-        <p class="label" id="feature-meta"></p>
-        <h2 class="title" id="feature-title"></h2>
+        <p class="eyebrow" id="feature-meta"></p>
+        <h1 class="title" id="feature-title"></h1>
         <ol class="tracks scroll" id="feature-tracks"></ol>
+        <p class="runtime" id="feature-runtime"></p>
         <div class="actions" id="feature-actions"></div>
+        <nav class="shelf" id="shelf" aria-label="Discography"></nav>
       </section>
-      <nav class="shelf" id="shelf" aria-label="Discography"></nav>
     </main>
 
-    <!-- Side: shows + booking -->
     <aside class="side">
-      <section class="panel shows">
-        <header class="panel-head"><h2 class="label">Live</h2><span class="dot" aria-hidden="true"></span></header>
-        <div id="shows" class="scroll list"><p class="muted">Loading dates…</p></div>
+      <div class="tabs" role="tablist" aria-label="Info">
+        <button role="tab" id="tab-live" aria-controls="panel-live" aria-selected="true">Live</button>
+        <button role="tab" id="tab-band" aria-controls="panel-band" aria-selected="false" tabindex="-1">Band</button>
+        <button role="tab" id="tab-press" aria-controls="panel-press" aria-selected="false" tabindex="-1">Press</button>
+      </div>
+
+      <section class="tabpanel scroll" id="panel-live" role="tabpanel" aria-labelledby="tab-live">
+        <div id="shows" class="list"><p class="muted">Loading dates…</p></div>
       </section>
-      <section class="panel booking">
-        <h2 class="label">Booking &amp; Press</h2>
-        <p>Festivals, venues, interviews, labels.</p>
-        <div class="actions">
-          <button class="btn primary" type="button" id="open-contact">Send inquiry</button>
-          <a class="btn" href="/downloads/manacle-electronic-press-kit.pdf" download>Press kit</a>
+
+      <section class="tabpanel scroll" id="panel-band" role="tabpanel" aria-labelledby="tab-band" hidden>
+        <p class="lede">Traditional heavy metal forged in Toronto. Twin-edged riffs, galloping rhythm and
+          high-steel vocals in the spirit of the NWOBHM and the speed metal underground.</p>
+        <p>Debut LP <em>No Fear to Persevere</em> (2018) on No Remorse Records. Back in 2023 after a
+          break, with <em>Demonstration of Force</em> out in 2026.</p>
+        <h2 class="eyebrow">Lineup</h2>
+        <ul class="lineup">
+          <li><span>Inti Paredes</span><small>Guitars, Vocals</small></li>
+          <li><span>Aidan Morris</span><small>Bass</small></li>
+          <li><span>Matthew Armstrong</span><small>Drums</small></li>
+        </ul>
+        <dl class="facts">
+          <div><dt>Origin</dt><dd>Toronto, ON</dd></div>
+          <div><dt>Formed</dt><dd>2012</dd></div>
+          <div><dt>Label</dt><dd>No Remorse Records</dd></div>
+        </dl>
+      </section>
+
+      <section class="tabpanel scroll" id="panel-press" role="tabpanel" aria-labelledby="tab-press" hidden>
+        <p class="lede">Festivals, venues, interviews and label inquiries.</p>
+        <div class="actions stack">
+          <button class="btn primary" type="button" data-open-contact>Send an inquiry</button>
+          <a class="btn" href="/downloads/manacle-electronic-press-kit.pdf" download>Download press kit</a>
         </div>
+        <img class="press-logo" src="/images/logo.png" alt="" loading="lazy">
       </section>
     </aside>
 
     <footer class="bar">
       <span>&copy; <span id="year"></span> Manacle</span>
-      <span class="muted">No Remorse Records</span>
+      <span>manacle.net</span>
     </footer>
   </div>
 
   <dialog id="contact" aria-labelledby="contact-title">
-    <form id="inquiry-form" method="dialog" novalidate>
-      <header class="panel-head">
-        <h2 class="label" id="contact-title">Booking &amp; Press Inquiry</h2>
+    <form id="inquiry-form" novalidate>
+      <header class="dialog-head">
+        <h2 class="eyebrow" id="contact-title">Booking &amp; Press Inquiry</h2>
         <button class="icon" type="button" id="close-contact" aria-label="Close">&times;</button>
       </header>
       <div class="grid2">

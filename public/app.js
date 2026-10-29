@@ -54,6 +54,9 @@ function feature(index) {
   $('feature-title').textContent = r.title;
   $('feature-tracks').replaceChildren(...r.tracks.map((t) =>
     el('li', {}, el('span', { textContent: t.title }), el('time', { textContent: mmss(t.duration_seconds) }))));
+  const total = r.tracks.reduce((n, t) => n + (t.duration_seconds ?? 0), 0);
+  $('feature-runtime').textContent = `${r.tracks.length} track${r.tracks.length === 1 ? '' : 's'} · ${mmss(total)}`;
+  $('backdrop').style.backgroundImage = `url("${r.cover_art_url ?? '/images/logo.png'}")`;
   $('feature-actions').replaceChildren(...[
     link(r.bandcamp_url, 'Listen on Bandcamp', 'btn primary'),
     link(r.spotify_url, 'Spotify', 'btn'),
@@ -65,7 +68,7 @@ function renderShelf() {
   $('shelf').replaceChildren(...releases.map((r, i) =>
     el('button', { type: 'button', onclick: () => feature(i) },
       el('img', { src: r.cover_art_url ?? '/images/logo.png', alt: '', loading: 'lazy' }),
-      el('span', {}, el('strong', { textContent: r.title }), el('small', { textContent: String(r.release_year) })))));
+      el('strong', { textContent: r.title }), el('small', { textContent: String(r.release_year) }))));
   feature(0);
 }
 
@@ -85,15 +88,22 @@ function renderShow(s) {
       link(s.rsvp_url, 'RSVP')));
 }
 
+function emptyShows() {
+  return el('div', { className: 'empty' },
+    el('strong', { textContent: 'New dates soon' }),
+    el('p', { className: 'muted', textContent: 'Promoters and festivals: bring Manacle to your stage.' }),
+    el('button', { className: 'btn primary', type: 'button', textContent: 'Book the band', onclick: openContact }));
+}
+
 async function loadShows() {
   const root = $('shows');
   try {
     const rows = await getJSON('/api/shows');
     root.replaceChildren(...(rows.length
       ? rows.map(renderShow)
-      : [el('p', { className: 'muted', textContent: 'No dates announced. Promoters: get in touch.' })]));
+      : [emptyShows()]));
   } catch {
-    root.replaceChildren(el('p', { className: 'muted', textContent: 'Dates unavailable right now.' }));
+    root.replaceChildren(emptyShows());
   }
 }
 
@@ -109,7 +119,8 @@ async function loadReleases() {
 const dialog = $('contact');
 const form = $('inquiry-form');
 const status = $('form-status');
-$('open-contact').addEventListener('click', () => dialog.showModal());
+function openContact() { dialog.showModal(); }
+for (const b of document.querySelectorAll('[data-open-contact]')) b.addEventListener('click', openContact);
 $('close-contact').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
 
@@ -129,6 +140,26 @@ form.addEventListener('submit', async (e) => {
     status.textContent = body?.errors ? Object.values(body.errors).join(' ') : 'Something went wrong. Please try again.';
   }
 });
+
+// ---------- Tabs ----------
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+function selectTab(tab) {
+  for (const t of tabs) {
+    const on = t === tab;
+    t.setAttribute('aria-selected', String(on));
+    t.tabIndex = on ? 0 : -1;
+    $(t.getAttribute('aria-controls')).hidden = !on;
+  }
+  tab.focus();
+}
+for (const t of tabs) {
+  t.addEventListener('click', () => selectTab(t));
+  t.addEventListener('keydown', (e) => {
+    const i = tabs.indexOf(t);
+    if (e.key === 'ArrowRight') selectTab(tabs[(i + 1) % tabs.length]);
+    if (e.key === 'ArrowLeft') selectTab(tabs[(i - 1 + tabs.length) % tabs.length]);
+  });
+}
 
 $('year').textContent = new Date().getFullYear();
 renderShelf();
