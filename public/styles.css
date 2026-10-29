@@ -144,6 +144,8 @@ em { font-family: var(--serif); font-size: 1.08em; }
   color: var(--bone); text-decoration: underline; text-decoration-color: var(--ember); text-underline-offset: 4px;
 }
 .link-btn.muted { color: var(--ash); text-decoration-color: var(--line-2); }
+/* `all: unset` above also resets display, so restore the hidden attribute. */
+.link-btn[hidden] { display: none; }
 .link-btn:hover, .link-btn:focus-visible { color: #fff; }
 
 /* ---------- Floating dock ----------
