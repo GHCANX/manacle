@@ -3,8 +3,14 @@ import { json } from '../http';
 
 // GET /api/posts -> band updates, newest first
 export async function getPosts(env: Env): Promise<Response> {
-  const { results } = await env.DB.prepare(
-    `SELECT id, published_at, title, body, link_url, link_label FROM posts ORDER BY published_at DESC, id DESC LIMIT 50`,
-  ).all();
+  let results: unknown[] = [];
+  try {
+    ({ results } = await env.DB.prepare(
+      `SELECT id, published_at, title, body, link_url, link_label FROM posts ORDER BY published_at DESC, id DESC LIMIT 50`,
+    ).all());
+  } catch (err) {
+    // Before migration 0004 is applied the table doesn't exist; serve an empty feed instead of a 503.
+    if (!String(err).includes('no such table')) throw err;
+  }
   return json(results, { headers: { 'cache-control': 'public, max-age=300' } });
 }
