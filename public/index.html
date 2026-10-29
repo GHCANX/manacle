@@ -61,20 +61,19 @@
       </section>
     </main>
 
+    <!-- Gallery and Shop reuse the music view's .cover frame so the featured image is identical in size. -->
     <section class="stage view gallery" id="view-gallery" aria-label="Gallery" hidden>
-      <figure class="gallery-feature">
-        <img id="gallery-image" alt="">
-        <figcaption id="gallery-caption"></figcaption>
-      </figure>
+      <figure class="cover"><img id="gallery-image" alt=""></figure>
       <div class="browser">
         <p class="eyebrow">Gallery <span class="muted" id="gallery-count"></span></p>
+        <p class="caption" id="gallery-caption"></p>
         <div class="thumbs scroll" id="gallery-thumbs"></div>
       </div>
     </section>
 
     <section class="stage view shop" id="view-shop" aria-label="Shop" hidden>
-      <article class="product">
-        <figure class="product-art"><img id="product-image" alt=""></figure>
+      <figure class="cover"><img id="product-image" alt=""></figure>
+      <div class="browser">
         <div class="product-info">
           <p class="eyebrow" id="product-category"></p>
           <h2 class="title" id="product-title"></h2>
@@ -82,9 +81,6 @@
           <p class="price" id="product-price"></p>
           <button class="btn" type="button" disabled>Coming soon</button>
         </div>
-      </article>
-      <div class="browser">
-        <p class="eyebrow">Categories</p>
         <div class="filters" id="shop-filters" role="group" aria-label="Filter by category"></div>
         <div class="products scroll" id="shop-products"></div>
       </div>
