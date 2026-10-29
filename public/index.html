@@ -23,21 +23,21 @@
   <div class="app">
 
     <header class="top">
-      <nav class="views" aria-label="Sections">
-        <a href="#/" data-view="music" aria-current="page">Music</a>
-        <a href="#/gallery" data-view="gallery">Gallery</a>
-        <a href="#/shop" data-view="shop">Shop</a>
-      </nav>
+      <details class="menu" id="external">
+        <summary>External</summary>
+        <div class="menu-list">
+          <a href="https://manacleheavymetal.bandcamp.com/music" target="_blank" rel="noopener">Bandcamp ↗</a>
+          <a href="https://www.metal-archives.com/bands/Manacle/3540371077" target="_blank" rel="noopener">Metal Archives ↗</a>
+          <a href="https://www.discogs.com/artist/6377354-Manacle-2" target="_blank" rel="noopener">Discogs ↗</a>
+        </div>
+      </details>
       <a class="brand" href="#/" data-view="music" aria-label="Manacle home"><img src="/images/logo.png" alt="Manacle" width="1020" height="501"></a>
       <div class="top-end">
-        <details class="menu" id="external">
-          <summary>External</summary>
-          <div class="menu-list">
-            <a href="https://manacleheavymetal.bandcamp.com/music" target="_blank" rel="noopener">Bandcamp ↗</a>
-            <a href="https://www.metal-archives.com/bands/Manacle/3540371077" target="_blank" rel="noopener">Metal Archives ↗</a>
-            <a href="https://www.discogs.com/artist/6377354-Manacle-2" target="_blank" rel="noopener">Discogs ↗</a>
-          </div>
-        </details>
+        <nav class="views" aria-label="Sections">
+          <a href="#/" data-view="music" aria-current="page">Music</a>
+          <a href="#/gallery" data-view="gallery">Gallery</a>
+          <a href="#/shop" data-view="shop">Shop</a>
+        </nav>
         <button class="btn primary" type="button" data-open-contact>Contact</button>
       </div>
     </header>
@@ -88,12 +88,15 @@
 
     <aside class="side">
       <div class="tabs" role="tablist" aria-label="Info">
-        <button role="tab" id="tab-live" aria-controls="panel-live" aria-selected="true">Live</button>
+        <button role="tab" id="tab-updates" aria-controls="panel-updates" aria-selected="true">Updates</button>
         <button role="tab" id="tab-band" aria-controls="panel-band" aria-selected="false" tabindex="-1">Band</button>
         <button role="tab" id="tab-press" aria-controls="panel-press" aria-selected="false" tabindex="-1">Press</button>
       </div>
 
-      <section class="tabpanel scroll" id="panel-live" role="tabpanel" aria-labelledby="tab-live">
+      <section class="tabpanel scroll" id="panel-updates" role="tabpanel" aria-labelledby="tab-updates">
+        <h2 class="eyebrow first">News</h2>
+        <div id="posts" class="feed"><p class="muted">Loading updates…</p></div>
+        <h2 class="eyebrow">Upcoming dates</h2>
         <div id="shows" class="list"><p class="muted">Loading dates…</p></div>
       </section>
 
