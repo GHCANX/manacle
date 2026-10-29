@@ -167,7 +167,9 @@ em { font-family: var(--serif); font-size: 1.08em; }
 .thumbs button:hover, .thumbs button:focus-visible, .products button:hover, .products button:focus-visible { opacity: 1; border-color: var(--line-2); }
 .thumbs button:focus-visible, .products button:focus-visible { outline: 1px solid var(--violet); }
 .thumbs button[aria-current="true"], .products button[aria-current="true"] { opacity: 1; border-color: var(--gold); }
-.thumbs img { width: 100%; aspect-ratio: 1; object-fit: cover; }
+.thumbs img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #000; }
+/* Gallery photos keep their own proportions: letterboxed inside the same square frame as the music cover. */
+.gallery .cover img { object-fit: contain; background: #000; }
 .product-info { display: grid; gap: 14px; justify-items: start; }
 .product-info p { margin: 0; }
 .price { font: italic 600 1.6rem var(--serif); }
