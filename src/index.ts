@@ -46,6 +46,8 @@ export default {
     const response = await route(request, env);
     const res = new Response(response.body, response);
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.headers.set(k, v);
+    // Pages always revalidates HTML so it never references stale hashed assets.
+    if (res.headers.get('content-type')?.includes('text/html')) res.headers.set('cache-control', 'no-cache');
     return res;
   },
 } satisfies ExportedHandler<Env>;

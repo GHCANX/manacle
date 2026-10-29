@@ -185,6 +185,9 @@ input:focus, select:focus, textarea:focus { outline: 1px solid var(--violet); bo
 .hp { position: absolute; left: -9999px; }
 #form-status { margin: 0; flex: 1; }
 
+/* Belt and braces: on desktop the body itself never scrolls, even mid font-swap. */
+@media (min-width: 901px) and (min-height: 561px) { body { overflow: hidden; } }
+
 /* ---------- Medium: drop tagline, tighten ---------- */
 @media (max-width: 1180px) { .tagline { display: none; } }
 
