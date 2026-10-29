@@ -1,0 +1,19 @@
+# Manacle
+
+> Manacle is a traditional heavy metal band from Toronto, Canada, formed in 2012. This is the band's official site, with its releases, news, gallery and contact form.
+
+## Music
+
+- [Demonstration of Force (2026, EP)](https://manacleheavymetal.bandcamp.com/album/demonstration-of-force): three tracks, streaming and for sale on Bandcamp
+- [No Fear to Persevere (2018, LP)](https://manacleheavymetal.bandcamp.com/album/no-fear-to-persevere-2): debut full-length on No Remorse Records
+
+## Site data (JSON)
+
+- [Releases and tracklists](https://manacle.net/api/releases)
+- [News posts](https://manacle.net/api/posts)
+
+## Elsewhere
+
+- [Bandcamp](https://manacleheavymetal.bandcamp.com/music)
+- [Metal Archives](https://www.metal-archives.com/bands/Manacle/3540371077)
+- [Discogs](https://www.discogs.com/artist/6377354-Manacle-2)
