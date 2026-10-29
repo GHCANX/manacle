@@ -1,0 +1,3 @@
+# Copy to .dev.vars for local overrides of wrangler.jsonc "vars" (never commit .dev.vars).
+SITE_CANONICAL_URL=http://localhost:8788
+CONTACT_RECIPIENT_EMAIL=booking@manacle.net

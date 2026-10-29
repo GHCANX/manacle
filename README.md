@@ -1,106 +1,115 @@
-# MANACLE — Official Heavy Metal Web Application
+# MANACLE — Official Website
 
-A modern, high-performance web portal for the heavy metal band **MANACLE** (Toronto, Canada). Built with **Laravel 11.x**, **PHP 8.4+**, **Tailwind CSS**, and **Vite** on Node.js 22 LTS, engineered for container deployment fronted by Cloudflare CDN edge caching.
+Serverless site for the heavy metal band **MANACLE** (Toronto), running entirely on Cloudflare's edge:
 
----
+- **Cloudflare Pages** — static frontend (`public/` → `dist/`)
+- **Pages Functions** (`functions/`) — JSON API + canonical-domain middleware
+- **Cloudflare D1** — shows, releases, tracks, inquiries
+- **GitHub Actions** — check, migrate, deploy on push to `main`
 
-## ⚡ Technical Stack
+No Docker, no PHP. Everything runs on Node.js 22+ and Wrangler.
 
-- **Framework:** Laravel 11.x
-- **Runtime:** PHP 8.4+ (CLI / FPM / FrankenPHP)
-- **Frontend / Styles:** Blade Components + Tailwind CSS
-- **Bundler:** Vite 6 + Node.js 22 LTS
-- **Database:** SQLite (default for development/portable production) / PostgreSQL / MySQL
-- **CI / CD:** GitHub Actions (`.github/workflows/ci.yml` & `deploy.yml`)
-- **Hosting / Edge Strategy:** Multi-stage Docker container deployed behind Cloudflare (CDN edge caching, DNS, SSL, WAF).
+```
+functions/
+  _middleware.ts        301 alias → canonical domain, security headers
+  api/shows.ts          GET  /api/shows[?all=1]
+  api/releases.ts       GET  /api/releases   (with tracklists)
+  api/inquiries.ts      POST /api/inquiries  (JSON or form; honeypot field "website")
+src/                    shared logic (env types, canonical redirect, validation)
+migrations/             D1 SQL migrations (wrangler d1 migrations apply)
+seeds/seed.sql          sample data
+public/                 static site (index.html, app.js, styles.css, EPK)
+test/                   vitest unit tests
+wrangler.jsonc          Pages config, D1 binding, vars, nodejs_compat
+```
 
----
+## Local development
 
-## 🎸 Website Features
-
-- **Hero & Identity:** Visual atmospheric branding, band logo, high-contrast typography, and instant streaming platform links (Spotify, Bandcamp, YouTube, Instagram).
-- **Discography & Media:** Release catalog with tracklists, duration counters, label information, and player links.
-- **Tour Dates / Live Shows:** Upcoming tour dates and festival appearances with live ticket status indicators and RSVP actions.
-- **Booking & Press (EPK):** Electronic press kit download link and inquiry contact form with CSRF protection and server validation.
-
----
-
-## 🚀 Local Development Setup
-
-### 1. Requirements
-- PHP 8.4+
-- Composer 2.x
-- Node.js 22 LTS & npm
-
-### 2. Installation
 ```bash
-# Clone the repository
-git clone https://github.com/GHCANX/manacle.git
-cd manacle
-
-# Install backend dependencies
-composer install
-
-# Install frontend dependencies
 npm install
-
-# Setup environment configuration
-cp .env.example .env
-php artisan key:generate
-
-# Initialize database
-touch database/database.sqlite
-php artisan migrate
-
-# Compile assets
-npm run build
 ```
 
-### 3. Running Locally
-Run the development servers:
 ```bash
-# Terminal 1: Laravel development server
-php artisan serve
-
-# Terminal 2: Vite hot module reloading
-npm run dev
+npm run db:migrate:local && npm run db:seed:local
 ```
-Visit `http://localhost:8000` in your browser.
 
-### 4. Running Tests
 ```bash
-php artisan test
+npm run build && npm run dev
 ```
+
+Open http://localhost:8788. `npm run check` runs typecheck + tests; `npm run db:reset:local` rebuilds the local DB.
+
+## Domains
+
+`manacle.net` is canonical (`SITE_CANONICAL_URL`). Requests to `manacleband.com`, `www.manacleband.com`
+and `www.manacle.net` get a **301** to `https://manacle.net` with path and query string preserved
+(see `src/canonical.ts`, the list `ALIAS_HOSTS`). `*.pages.dev` previews and localhost are never redirected.
 
 ---
 
-## 🛠️ GitHub Repository Initialization (`gh`)
+## Setup checklist (before the first deploy)
 
-To create and push to a remote GitHub repository using the GitHub CLI:
+### Bindings used in code
+
+| Binding | Type | Where |
+|---|---|---|
+| `env.DB` | D1 database (`manacle-db`) | `functions/api/*` |
+| `env.SITE_CANONICAL_URL` | var | `functions/_middleware.ts` |
+| `env.CONTACT_RECIPIENT_EMAIL` | var | `functions/api/inquiries.ts` (notification hook) |
+
+### GitHub Actions repository secrets
+
+| Secret | Value |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | API token with **Account › Cloudflare Pages: Edit** and **Account › D1: Edit** |
+| `CLOUDFLARE_ACCOUNT_ID` | Your Cloudflare account ID (dashboard sidebar → Account ID) |
+
+The deploy job uses a GitHub environment named `production`; create it (Settings → Environments) to add approvals, or it will be created automatically.
+
+### Provisioning commands
+
+1. Log in:
+   ```bash
+   npx wrangler login
+   ```
+2. Create the D1 database, then paste the printed `database_id` into `wrangler.jsonc`:
+   ```bash
+   npx wrangler d1 create manacle-db
+   ```
+3. Create the Pages project:
+   ```bash
+   npx wrangler pages project create manacle --production-branch=main
+   ```
+4. Apply the schema and (optionally) seed production:
+   ```bash
+   npx wrangler d1 migrations apply DB --remote
+   ```
+   ```bash
+   npm run db:seed:remote
+   ```
+5. (Optional) store any future secret, e.g. an email API key — never put it in `wrangler.jsonc`:
+   ```bash
+   npx wrangler pages secret put EMAIL_API_KEY --project-name=manacle
+   ```
+6. Set the GitHub secrets:
+   ```bash
+   gh secret set CLOUDFLARE_API_TOKEN
+   ```
+   ```bash
+   gh secret set CLOUDFLARE_ACCOUNT_ID
+   ```
+7. First deploy (or just push to `main`):
+   ```bash
+   npm run deploy -- --project-name=manacle
+   ```
+8. Domains: add `manacle.net` and `manacleband.com` as Cloudflare zones, then in
+   **Workers & Pages → manacle → Custom domains** attach `manacle.net`, `www.manacle.net`,
+   `manacleband.com` and `www.manacleband.com`. The middleware does the 301s.
+
+### Adding a migration
 
 ```bash
-# Create remote repository and push main branch
-gh repo create manacle --public --source=. --remote=origin --push
+npx wrangler d1 migrations create DB describe_change
 ```
 
----
-
-## 📦 Containerization & Deployment
-
-### Run via Docker Compose
-```bash
-docker compose up -d --build
-```
-Access the application on `http://localhost:8080`.
-
-### GitHub Actions Pipelines
-1. **CI Pipeline (`.github/workflows/ci.yml`)**:
-   - Triggers on push and pull requests to `main`.
-   - Tests PHP 8.4 environment, validates composer dependencies, runs migrations on SQLite, and executes PHPUnit/Artisan tests.
-   - Sets up Node.js 22 LTS with caching, runs `npm ci`, and tests `npm run build`.
-
-2. **Deployment Pipeline (`.github/workflows/deploy.yml`)**:
-   - Automatically triggered on push to `main` upon successful CI check.
-   - Builds multi-stage production Docker container with optimized OPcache and compiled Vite assets.
-   - Pushes image to GitHub Container Registry (`ghcr.io`).
-   - Executes deployment to production host and purges Cloudflare edge cache.
+Edit the new file in `migrations/`, test with `npm run db:migrate:local`, commit. CI applies it remotely before deploying.

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MANACLE | Traditional Heavy Metal &amp; Speed Metal</title>
+  <meta name="description" content="Official website of MANACLE — Traditional Heavy &amp; Speed Metal from Toronto. Tour dates, discography and booking.">
+  <link rel="canonical" href="https://manacle.net/">
+  <meta property="og:title" content="MANACLE | Official Heavy Metal">
+  <meta property="og:url" content="https://manacle.net/">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="nav">
+    <a class="logo" href="/">MANACLE</a>
+    <nav>
+      <a href="#about">Bio</a><a href="#tour">Tour</a><a href="#discography">Discography</a><a href="#contact">Booking</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <span class="tag">Traditional Heavy Metal &bull; Speed &bull; High Octane</span>
+      <h1>MANACLE</h1>
+      <p>High-octane traditional heavy metal forged in speed, raw steel, and soaring vocals.</p>
+      <div class="actions">
+        <a class="btn primary" href="#tour">Live Shows &amp; Tickets</a>
+        <a class="btn" href="#discography">Discography</a>
+        <a class="btn" href="https://manaclemetal.bandcamp.com" target="_blank" rel="noopener">Bandcamp</a>
+      </div>
+    </section>
+
+    <section id="about" class="wrap">
+      <h2>The Band</h2>
+      <p class="lede">Forged in the underground crucible of speed and traditional heavy metal, MANACLE delivers razor-sharp twin guitar harmonies, relentless rhythm sections, and soaring vocals inspired by the golden era of NWOBHM and late-80s speed metal.</p>
+      <ul class="members">
+        <li><strong>Inti Paredes</strong><span>Lead Vocals</span></li>
+        <li><strong>Torin Johnson</strong><span>Guitars</span></li>
+        <li><strong>Nick G.</strong><span>Bass &amp; Backing Vocals</span></li>
+        <li><strong>Colm L.</strong><span>Drums</span></li>
+      </ul>
+    </section>
+
+    <section id="tour" class="wrap">
+      <h2>Live Assault</h2>
+      <div id="shows" class="list" aria-live="polite"><p class="muted">Loading dates…</p></div>
+    </section>
+
+    <section id="discography" class="wrap">
+      <h2>Discography</h2>
+      <div id="releases" class="grid" aria-live="polite"><p class="muted">Loading releases…</p></div>
+    </section>
+
+    <section id="contact" class="wrap narrow">
+      <h2>Booking &amp; Press</h2>
+      <p class="lede">Festival bookings, tour dates, press or label inquiries.
+        <a href="/downloads/manacle-electronic-press-kit.pdf" download>Download the press kit (EPK)</a>.</p>
+      <form id="inquiry-form" novalidate>
+        <label>Name *<input name="name" required maxlength="100"></label>
+        <label>Email *<input name="email" type="email" required maxlength="150"></label>
+        <label>Inquiry type *
+          <select name="subject" required>
+            <option value="booking">Live booking / festival</option>
+            <option value="press">Press / interview</option>
+            <option value="merch">Merch / distribution</option>
+            <option value="general">General</option>
+          </select>
+        </label>
+        <label>Message *<textarea name="message" rows="5" required minlength="10" maxlength="3000"></textarea></label>
+        <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <button class="btn primary" type="submit">Dispatch Inquiry</button>
+        <p id="form-status" role="status"></p>
+      </form>
+    </section>
+  </main>
+
+  <footer>&copy; <span id="year"></span> MANACLE &bull; Toronto, Canada</footer>
+</body>
+</html>
