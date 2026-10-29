@@ -40,7 +40,20 @@ async function route(request: Request, env: Env): Promise<Response> {
     return getAudio(request, env, decodeURIComponent(pathname.slice('/audio/'.length)));
   }
 
-  return env.ASSETS.fetch(request);
+  const asset = await env.ASSETS.fetch(request);
+  // Pages falls back to index.html for unknown paths. A missing file (e.g. /ai-catalog.json)
+  // should be a real 404, not HTML that crawlers then fail to parse.
+  if (isFileRequest(pathname) && asset.headers.get('content-type')?.includes('text/html')) {
+    return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  }
+  return asset;
+}
+
+/** A path naming a non-HTML file, or anything under /.well-known/. */
+export function isFileRequest(pathname: string): boolean {
+  if (pathname.startsWith('/.well-known/')) return true;
+  const ext = /\.([a-z0-9]+)$/i.exec(pathname)?.[1]?.toLowerCase();
+  return ext !== undefined && ext !== 'html' && ext !== 'htm';
 }
 
 export default {
