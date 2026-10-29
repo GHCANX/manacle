@@ -7,6 +7,7 @@
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { build } from 'esbuild';
 
 const run = (cmd) => execSync(cmd, { stdio: 'inherit' });
@@ -21,27 +22,33 @@ if (process.env.CF_PAGES_BRANCH === 'main') {
 
 rmSync('dist', { recursive: true, force: true });
 cpSync('public', 'dist', { recursive: true });
+
+// Bundle app.js with its imports into one file, so the browser has no module chain to walk.
+// './player.js' resolves to the TypeScript source.
 await build({
-  entryPoints: ['src/client/player.ts'],
-  outfile: 'dist/player.js',
+  entryPoints: ['public/app.js'],
+  outfile: 'dist/app.js',
+  allowOverwrite: true,
   bundle: true,
   format: 'esm',
   target: 'es2022',
   minify: true,
+  plugins: [{
+    name: 'player-ts',
+    setup(b) {
+      b.onResolve({ filter: /^\.\/player\.js$/ }, () => ({ path: resolve('src/client/player.ts') }));
+    },
+  }],
 });
 
-// Cache-bust: stamp a content hash on asset URLs so browsers never pair new HTML with stale CSS/JS.
+// Cache-bust: stamp a content hash on asset URLs so browsers never pair new HTML with stale JS.
 const hash = (f) => createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 10);
-// Modules imported by app.js are stamped first, so app.js's own hash covers them.
-let app = readFileSync('dist/app.js', 'utf8');
-for (const mod of ['bandcamp.js', 'player.js']) {
-  app = app.replaceAll(`'./${mod}'`, `'./${mod}?v=${hash(`dist/${mod}`)}'`);
-}
-writeFileSync('dist/app.js', app);
 let html = readFileSync('dist/index.html', 'utf8');
-for (const asset of ['styles.css', 'app.js']) {
-  html = html.replaceAll(`"/${asset}"`, `"/${asset}?v=${hash(`dist/${asset}`)}"`);
-}
+html = html.replaceAll('"/app.js"', `"/app.js?v=${hash('dist/app.js')}"`);
+// Inline the (small) stylesheet so it doesn't block first render on a separate request.
+const css = readFileSync('dist/styles.css', 'utf8');
+html = html.replace('<link rel="stylesheet" href="/styles.css">', () => `<style>${css}</style>`);
+if (!html.includes('<style>')) throw new Error('styles.css link not found in index.html');
 writeFileSync('dist/index.html', html);
 await build({
   entryPoints: ['src/index.ts'],
