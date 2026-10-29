@@ -1,6 +1,7 @@
 import { canonicalRedirect } from './canonical';
 import type { Env } from './env';
 import { json } from './http';
+import { getAudio } from './routes/audio';
 import { postInquiry } from './routes/inquiries';
 import { getReleases } from './routes/releases';
 import { getShows } from './routes/shows';
@@ -30,6 +31,10 @@ async function route(request: Request, env: Env): Promise<Response> {
       return json({ error: 'Service unavailable' }, { status: 503 });
     }
     return json({ error: 'Not found' }, { status: 404 });
+  }
+
+  if (pathname.startsWith('/audio/') && (method === 'GET' || method === 'HEAD')) {
+    return getAudio(request, env, decodeURIComponent(pathname.slice('/audio/'.length)));
   }
 
   return env.ASSETS.fetch(request);
