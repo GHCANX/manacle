@@ -1,66 +1,106 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# MANACLE — Official Heavy Metal Web Application
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A modern, high-performance web portal for the heavy metal band **MANACLE** (Toronto, Canada). Built with **Laravel 11.x**, **PHP 8.4+**, **Tailwind CSS**, and **Vite** on Node.js 22 LTS, engineered for container deployment fronted by Cloudflare CDN edge caching.
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## ⚡ Technical Stack
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- **Framework:** Laravel 11.x
+- **Runtime:** PHP 8.4+ (CLI / FPM / FrankenPHP)
+- **Frontend / Styles:** Blade Components + Tailwind CSS
+- **Bundler:** Vite 6 + Node.js 22 LTS
+- **Database:** SQLite (default for development/portable production) / PostgreSQL / MySQL
+- **CI / CD:** GitHub Actions (`.github/workflows/ci.yml` & `deploy.yml`)
+- **Hosting / Edge Strategy:** Multi-stage Docker container deployed behind Cloudflare (CDN edge caching, DNS, SSL, WAF).
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+---
 
-## Learning Laravel
+## 🎸 Website Features
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+- **Hero & Identity:** Visual atmospheric branding, band logo, high-contrast typography, and instant streaming platform links (Spotify, Bandcamp, YouTube, Instagram).
+- **Discography & Media:** Release catalog with tracklists, duration counters, label information, and player links.
+- **Tour Dates / Live Shows:** Upcoming tour dates and festival appearances with live ticket status indicators and RSVP actions.
+- **Booking & Press (EPK):** Electronic press kit download link and inquiry contact form with CSRF protection and server validation.
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+---
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## 🚀 Local Development Setup
 
-## Laravel Sponsors
+### 1. Requirements
+- PHP 8.4+
+- Composer 2.x
+- Node.js 22 LTS & npm
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+### 2. Installation
+```bash
+# Clone the repository
+git clone https://github.com/GHCANX/manacle.git
+cd manacle
 
-### Premium Partners
+# Install backend dependencies
+composer install
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+# Install frontend dependencies
+npm install
 
-## Contributing
+# Setup environment configuration
+cp .env.example .env
+php artisan key:generate
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+# Initialize database
+touch database/database.sqlite
+php artisan migrate
 
-## Code of Conduct
+# Compile assets
+npm run build
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+### 3. Running Locally
+Run the development servers:
+```bash
+# Terminal 1: Laravel development server
+php artisan serve
 
-## Security Vulnerabilities
+# Terminal 2: Vite hot module reloading
+npm run dev
+```
+Visit `http://localhost:8000` in your browser.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+### 4. Running Tests
+```bash
+php artisan test
+```
 
-## License
+---
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## 🛠️ GitHub Repository Initialization (`gh`)
+
+To create and push to a remote GitHub repository using the GitHub CLI:
+
+```bash
+# Create remote repository and push main branch
+gh repo create manacle --public --source=. --remote=origin --push
+```
+
+---
+
+## 📦 Containerization & Deployment
+
+### Run via Docker Compose
+```bash
+docker compose up -d --build
+```
+Access the application on `http://localhost:8080`.
+
+### GitHub Actions Pipelines
+1. **CI Pipeline (`.github/workflows/ci.yml`)**:
+   - Triggers on push and pull requests to `main`.
+   - Tests PHP 8.4 environment, validates composer dependencies, runs migrations on SQLite, and executes PHPUnit/Artisan tests.
+   - Sets up Node.js 22 LTS with caching, runs `npm ci`, and tests `npm run build`.
+
+2. **Deployment Pipeline (`.github/workflows/deploy.yml`)**:
+   - Automatically triggered on push to `main` upon successful CI check.
+   - Builds multi-stage production Docker container with optimized OPcache and compiled Vite assets.
+   - Pushes image to GitHub Container Registry (`ghcr.io`).
+   - Executes deployment to production host and purges Cloudflare edge cache.
