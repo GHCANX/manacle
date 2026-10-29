@@ -65,25 +65,36 @@ The site therefore plays music with its own `<audio>` engine (`src/client/player
 
 ### Uploading audio
 
-Audio lives in the R2 bucket `manacle-audio`, bound as `AUDIO`. The worker serves it at `/audio/<key>` with
-HTTP Range support, so seeking works.
+Audio lives in the R2 bucket bound as `AUDIO`. The worker serves it at `/audio/<key>` with HTTP Range
+support, so seeking works. **Files are matched to tracks by their path. No database edits needed:**
 
-1. Create the bucket (once):
-   ```bash
-   npx wrangler r2 bucket create manacle-audio
-   ```
-2. In **Workers & Pages → manacle → Settings → Bindings**, add an **R2 bucket** binding `AUDIO` →
-   `manacle-audio` (Production and Preview).
-3. Upload a track:
-   ```bash
-   npx wrangler r2 object put manacle-audio/no-fear/01.mp3 --file=./01.mp3 --content-type=audio/mpeg --remote
-   ```
-4. Point the track at it:
-   ```bash
-   npx wrangler d1 execute DB --remote --command "UPDATE tracks SET audio_url = '/audio/no-fear/01.mp3' WHERE release_id = 2 AND track_number = 1"
-   ```
+```
+<release-slug>/<NN>.mp3
 
-`audio_url` can also be any absolute `https://` URL.
+demonstration-of-force/01.mp3   → No Fear to Persevere
+demonstration-of-force/02.mp3   → Power
+demonstration-of-force/03.mp3   → Live (In the Moment)
+no-fear-to-persevere/01.mp3     → Fight for Your Life
+…
+no-fear-to-persevere/06.mp3     → Stand Tall
+```
+
+- `<release-slug>` is the release title in lower case, with spaces and punctuation turned into `-`.
+- `<NN>` is the track number. `01` and `1` both work.
+- `.m4a`, `.aac`, `.ogg`, `.opus`, `.wav` and `.flac` also work. A 192 kbps MP3 is a good size/quality balance.
+
+**From the dashboard:** go to **R2 → (your bucket) → Upload**, create the folder (for example `demonstration-of-force`)
+and upload `01.mp3`, `02.mp3`, ….
+
+**Or from the terminal:**
+```bash
+npx wrangler r2 object put <bucket>/demonstration-of-force/01.mp3 --file=./01.mp3 --content-type=audio/mpeg --remote
+```
+
+New uploads show up on the site within about a minute (`/api/audio` is cached for 60s). A track becomes playable
+as soon as its file exists. A release with no uploaded files keeps the Bandcamp embed.
+
+To point one track somewhere else, set `tracks.audio_url` in D1 (migration `0003`). It overrides the path match.
 
 ## Bandcamp embed (fallback)
 
