@@ -66,22 +66,20 @@ The site therefore plays music with its own `<audio>` engine (`src/client/player
 ### Uploading audio
 
 Audio lives in the R2 bucket bound as `AUDIO`. The worker serves it at `/audio/<key>` with HTTP Range
-support, so seeking works. **Files are matched to tracks by their path. No database edits needed:**
+support, so seeking works. **Files are matched to tracks by name. No database edits needed.** Either layout works:
 
 ```
-<release-slug>/<NN>.mp3
+<any folder>/<Artist> - <Album> - NN <Title>.mp3
+Demonstration Of Force/Manacle - Demonstration Of Force - 01 No Fear To Persevere.mp3
 
-demonstration-of-force/01.mp3   → No Fear to Persevere
-demonstration-of-force/02.mp3   → Power
-demonstration-of-force/03.mp3   → Live (In the Moment)
-no-fear-to-persevere/01.mp3     → Fight for Your Life
-…
-no-fear-to-persevere/06.mp3     → Stand Tall
+<album folder>/NN.mp3
+demonstration-of-force/01.mp3
 ```
 
-- `<release-slug>` is the release title in lower case, with spaces and punctuation turned into `-`.
-- `<NN>` is the track number. `01` and `1` both work.
-- `.m4a`, `.aac`, `.ogg`, `.opus`, `.wav` and `.flac` also work. A 192 kbps MP3 is a good size/quality balance.
+- **Album:** comes from the filename when it is written as `Artist - Album - NN Title`, otherwise from the folder.
+  It is compared to the release title ignoring case, spaces and punctuation.
+- **Track number:** `NN`. `01` and `1` both work.
+- **Formats:** `.m4a`, `.aac`, `.ogg`, `.opus`, `.wav` and `.flac` also work. A 192 kbps MP3 is a good size/quality balance.
 
 **From the dashboard:** go to **R2 → (your bucket) → Upload**, create the folder (for example `demonstration-of-force`)
 and upload `01.mp3`, `02.mp3`, ….

@@ -17,18 +17,29 @@ describe('parseRange', () => {
 });
 
 describe('audioIndex', () => {
-  it('maps <slug>/<NN>.<ext> keys to track ids', () => {
-    expect(audioIndex([
-      'demonstration-of-force/01.mp3',
-      'demonstration-of-force/02.m4a',
-      'No-Fear-To-Persevere/6.MP3',
-      'notes.txt',
-      'demonstration-of-force/covers/01.mp3',
-      'loose.mp3',
-    ])).toEqual({
-      'demonstration-of-force/1': '/audio/demonstration-of-force/01.mp3',
-      'demonstration-of-force/2': '/audio/demonstration-of-force/02.m4a',
-      'no-fear-to-persevere/6': '/audio/No-Fear-To-Persevere/6.MP3',
+  it('maps "<Artist> - <Album> - NN Title" files, whatever the folder is called', () => {
+    const keys = [
+      'Demonstration Of Force/Manacle - Demonstration Of Force - 01 No Fear To Persevere.mp3',
+      'Demonstration Of Force/Manacle - Demonstration Of Force - 03 Live (In The Moment).mp3',
+      "No Fear To Perservere/Manacle - No Fear To Persevere - 03 Journey's End.mp3",
+      'No Fear To Perservere/Manacle - No Fear To Persevere - 04 Live Fast, Die Fast.mp3',
+    ];
+    expect(audioIndex(keys)).toEqual({
+      'demonstration-of-force/1': '/audio/Demonstration%20Of%20Force/Manacle%20-%20Demonstration%20Of%20Force%20-%2001%20No%20Fear%20To%20Persevere.mp3',
+      'demonstration-of-force/3': '/audio/Demonstration%20Of%20Force/Manacle%20-%20Demonstration%20Of%20Force%20-%2003%20Live%20(In%20The%20Moment).mp3',
+      'no-fear-to-persevere/3': "/audio/No%20Fear%20To%20Perservere/Manacle%20-%20No%20Fear%20To%20Persevere%20-%2003%20Journey's%20End.mp3",
+      'no-fear-to-persevere/4': '/audio/No%20Fear%20To%20Perservere/Manacle%20-%20No%20Fear%20To%20Persevere%20-%2004%20Live%20Fast%2C%20Die%20Fast.mp3',
     });
+  });
+
+  it('maps "<folder>/NN.mp3" files by folder name', () => {
+    expect(audioIndex(['demonstration-of-force/01.mp3', 'No Fear To Persevere/6 Stand Tall.m4a'])).toEqual({
+      'demonstration-of-force/1': '/audio/demonstration-of-force/01.mp3',
+      'no-fear-to-persevere/6': '/audio/No%20Fear%20To%20Persevere/6%20Stand%20Tall.m4a',
+    });
+  });
+
+  it('ignores files it cannot place', () => {
+    expect(audioIndex(['notes.txt', 'loose.mp3', '01.mp3', 'Album/cover.jpg', 'Album/Bonus Track.mp3'])).toEqual({});
   });
 });
