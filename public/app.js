@@ -113,7 +113,6 @@ function feature(index) {
     el('time', { textContent: mmss(t.duration_seconds) })))));
   const total = r.tracks.reduce((n, t) => n + (t.duration_seconds ?? 0), 0);
   $('feature-runtime').textContent = `${r.tracks.length} track${r.tracks.length === 1 ? '' : 's'} · ${mmss(total)}`;
-  $('backdrop').style.backgroundImage = `url("${r.cover_art_url ?? '/images/logo.png'}")`;
   $('play-all').hidden = !hasAudio(r);
   $('play-all').onclick = () => playTrack(r, r.tracks.findIndex(playable));
   // Only releases with neither hosted audio nor an embed need a big outbound button.
