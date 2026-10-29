@@ -13,10 +13,10 @@ INSERT INTO shows (date, venue, city, country, ticket_url, rsvp_url, status) VAL
   ('2027-04-18', 'Keep It True Festival', 'Lauda-Königshofen', 'Germany',        'https://keep-it-true.de',            'https://facebook.com/events/keepittrue2027', 'confirmed'),
   ('2027-05-02', 'The Underworld',        'London',            'United Kingdom', 'https://theunderworldcamden.co.uk', NULL,                                         'upcoming');
 
-INSERT INTO releases (id, title, release_year, cover_art_url, bandcamp_url, spotify_url) VALUES
-  (1, 'Demonstration of Force', 2026, '/images/demonstration-of-force.webp', 'https://manacleheavymetal.bandcamp.com/album/demonstration-of-force', NULL),
-  (2, 'Live (In the Moment)',   2025, '/images/live-in-the-moment.webp',     'https://manacleheavymetal.bandcamp.com/track/live-in-the-moment',     NULL),
-  (3, 'No Fear to Persevere',   2018, '/images/no-fear-to-persevere.webp',   'https://manacleheavymetal.bandcamp.com/album/no-fear-to-persevere-2', NULL);
+INSERT INTO releases (id, title, release_year, cover_art_url, bandcamp_url, spotify_url, bandcamp_item_type, bandcamp_item_id) VALUES
+  (1, 'Demonstration of Force', 2026, '/images/demonstration-of-force.webp', 'https://manacleheavymetal.bandcamp.com/album/demonstration-of-force', NULL, 'album', 3896481451),
+  (2, 'Live (In the Moment)',   2025, '/images/live-in-the-moment.webp',     'https://manacleheavymetal.bandcamp.com/track/live-in-the-moment',     NULL, 'track', 1494439740),
+  (3, 'No Fear to Persevere',   2018, '/images/no-fear-to-persevere.webp',   'https://manacleheavymetal.bandcamp.com/album/no-fear-to-persevere-2', NULL, 'album', 1859837064);
 
 INSERT INTO tracks (release_id, track_number, title, duration_seconds) VALUES
   (1, 1, 'No Fear to Persevere', 244),
