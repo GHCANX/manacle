@@ -24,6 +24,12 @@ cpSync('public', 'dist', { recursive: true });
 
 // Cache-bust: stamp a content hash on asset URLs so browsers never pair new HTML with stale CSS/JS.
 const hash = (f) => createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 10);
+// Modules imported by app.js are stamped first, so app.js's own hash covers them.
+let app = readFileSync('dist/app.js', 'utf8');
+for (const mod of ['bandcamp.js']) {
+  app = app.replaceAll(`'./${mod}'`, `'./${mod}?v=${hash(`dist/${mod}`)}'`);
+}
+writeFileSync('dist/app.js', app);
 let html = readFileSync('dist/index.html', 'utf8');
 for (const asset of ['styles.css', 'app.js']) {
   html = html.replaceAll(`"/${asset}"`, `"/${asset}?v=${hash(`dist/${asset}`)}"`);
