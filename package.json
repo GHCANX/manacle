@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "build": "node scripts/build.mjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.client.json",
     "test": "vitest run",
     "check": "npm run typecheck && npm test",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",

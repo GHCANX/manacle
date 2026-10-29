@@ -40,14 +40,14 @@
         <p class="eyebrow" id="feature-meta"></p>
         <h1 class="title" id="feature-title"></h1>
         <ol class="tracks scroll" id="feature-tracks"></ol>
-        <p class="runtime" id="feature-runtime"></p>
+        <div class="meta-row">
+          <p class="runtime" id="feature-runtime"></p>
+          <button class="link-btn" type="button" id="play-all" hidden>▶ Play all</button>
+          <a class="link-btn muted" id="buy" href="https://manacleheavymetal.bandcamp.com/music" target="_blank" rel="noopener">Buy on Bandcamp ↗</a>
+        </div>
         <div class="actions" id="feature-actions"></div>
-        <div class="player" id="player">
+        <div class="player" id="player" hidden>
           <div class="player-frame" id="player-frame"></div>
-          <div class="player-meta">
-            <button class="link-btn" type="button" id="open-drawer">Full player &amp; tracklist</button>
-            <a class="link-btn muted" id="player-fallback" href="https://manacleheavymetal.bandcamp.com/music" target="_blank" rel="noopener">Buy on Bandcamp ↗</a>
-          </div>
         </div>
         <nav class="shelf" id="shelf" aria-label="Discography"></nav>
       </section>
@@ -98,17 +98,8 @@
     </footer>
   </div>
 
-  <dialog id="drawer" class="drawer" aria-labelledby="drawer-title">
-    <header class="dialog-head">
-      <div>
-        <p class="eyebrow">Now playing</p>
-        <h2 class="drawer-title" id="drawer-title"></h2>
-      </div>
-      <button class="icon" type="button" id="close-drawer" aria-label="Close player">&times;</button>
-    </header>
-    <div class="drawer-frame scroll" id="drawer-frame"></div>
-    <a class="btn" id="drawer-fallback" href="https://manacleheavymetal.bandcamp.com/music" target="_blank" rel="noopener">Buy &amp; download on Bandcamp</a>
-  </dialog>
+  <!-- Floating playback dock: shown once a track starts. -->
+  <section class="dock" id="dock" aria-label="Player" hidden></section>
 
   <dialog id="contact" aria-labelledby="contact-title">
     <form id="inquiry-form" novalidate>
