@@ -80,7 +80,7 @@ HTTP Range support, so seeking works.
    ```
 4. Point the track at it:
    ```bash
-   npx wrangler d1 execute DB --remote --command "UPDATE tracks SET audio_url = '/audio/no-fear/01.mp3' WHERE release_id = 3 AND track_number = 1"
+   npx wrangler d1 execute DB --remote --command "UPDATE tracks SET audio_url = '/audio/no-fear/01.mp3' WHERE release_id = 2 AND track_number = 1"
    ```
 
 `audio_url` can also be any absolute `https://` URL.

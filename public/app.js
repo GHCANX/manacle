@@ -12,13 +12,6 @@ const CATALOG = [
     tracks: [['No Fear to Persevere', 244], ['Power', 259], ['Live (In the Moment)', 203]],
   },
   {
-    title: 'Live (In the Moment)', release_year: 2025, kind: 'Single',
-    cover_art_url: '/images/live-in-the-moment.webp',
-    bandcamp_url: `${BANDCAMP}/track/live-in-the-moment`,
-    bandcamp_item: { type: 'track', id: 1494439740 },
-    tracks: [['Live (In the Moment)', 203]],
-  },
-  {
     title: 'No Fear to Persevere', release_year: 2018, kind: 'LP · No Remorse Records',
     cover_art_url: '/images/no-fear-to-persevere.webp',
     bandcamp_url: `${BANDCAMP}/album/no-fear-to-persevere-2`,
