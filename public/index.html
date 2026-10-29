@@ -2,81 +2,104 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MANACLE | Traditional Heavy Metal &amp; Speed Metal</title>
-  <meta name="description" content="Official website of MANACLE — Traditional Heavy &amp; Speed Metal from Toronto. Tour dates, discography and booking.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MANACLE | Heavy Metal from Toronto</title>
+  <meta name="description" content="Official site of MANACLE, traditional heavy metal from Toronto, Canada. Releases, live dates and booking.">
   <link rel="canonical" href="https://manacle.net/">
-  <meta property="og:title" content="MANACLE | Official Heavy Metal">
+  <meta property="og:title" content="MANACLE | Heavy Metal from Toronto">
+  <meta property="og:image" content="https://manacle.net/images/no-fear-to-persevere.webp">
   <meta property="og:url" content="https://manacle.net/">
   <meta property="og:type" content="website">
+  <meta name="theme-color" content="#050507">
   <link rel="icon" href="/favicon.ico">
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <header class="nav">
-    <a class="logo" href="/">MANACLE</a>
-    <nav>
-      <a href="#about">Bio</a><a href="#tour">Tour</a><a href="#discography">Discography</a><a href="#contact">Booking</a>
-    </nav>
-  </header>
+  <div class="app">
 
-  <main>
-    <section class="hero">
-      <span class="tag">Traditional Heavy Metal &bull; Speed &bull; High Octane</span>
-      <h1>MANACLE</h1>
-      <p>High-octane traditional heavy metal forged in speed, raw steel, and soaring vocals.</p>
-      <div class="actions">
-        <a class="btn primary" href="#tour">Live Shows &amp; Tickets</a>
-        <a class="btn" href="#discography">Discography</a>
-        <a class="btn" href="https://manaclemetal.bandcamp.com" target="_blank" rel="noopener">Bandcamp</a>
+    <!-- Rail: identity, bio, outbound links -->
+    <aside class="rail panel">
+      <h1 class="logo"><img src="/images/logo.png" alt="Manacle" width="1020" height="501"></h1>
+      <p class="kicker">Heavy Metal &bull; Toronto &bull; Est. 2012</p>
+      <div class="bio scroll">
+        <p>Traditional heavy metal forged in Toronto. Twin-edged riffs, galloping rhythm and
+          high-steel vocals in the spirit of the NWOBHM and the speed metal underground.</p>
+        <p>Debut LP <em>No Fear to Persevere</em> (2018) on No Remorse Records. Back in 2023
+          after a break, with <em>Demonstration of Force</em> out in 2026.</p>
       </div>
-    </section>
-
-    <section id="about" class="wrap">
-      <h2>The Band</h2>
-      <p class="lede">Forged in the underground crucible of speed and traditional heavy metal, MANACLE delivers razor-sharp twin guitar harmonies, relentless rhythm sections, and soaring vocals inspired by the golden era of NWOBHM and late-80s speed metal.</p>
-      <ul class="members">
-        <li><strong>Inti Paredes</strong><span>Lead Vocals</span></li>
-        <li><strong>Torin Johnson</strong><span>Guitars</span></li>
-        <li><strong>Nick G.</strong><span>Bass &amp; Backing Vocals</span></li>
-        <li><strong>Colm L.</strong><span>Drums</span></li>
+      <h2 class="label">Lineup</h2>
+      <ul class="lineup">
+        <li><span>Inti Paredes</span><small>Guitars, Vocals</small></li>
+        <li><span>Aidan Morris</span><small>Bass</small></li>
+        <li><span>Matthew Armstrong</span><small>Drums</small></li>
       </ul>
-    </section>
+      <nav class="chips" aria-label="Elsewhere">
+        <a class="chip bc" href="https://manacleheavymetal.bandcamp.com/music" target="_blank" rel="noopener">Bandcamp</a>
+        <a class="chip" href="https://www.metal-archives.com/bands/Manacle/3540371077" target="_blank" rel="noopener">Metal Archives</a>
+        <a class="chip" href="https://www.discogs.com/artist/6377354-Manacle-2" target="_blank" rel="noopener">Discogs</a>
+      </nav>
+    </aside>
 
-    <section id="tour" class="wrap">
-      <h2>Live Assault</h2>
-      <div id="shows" class="list" aria-live="polite"><p class="muted">Loading dates…</p></div>
-    </section>
+    <!-- Stage: featured release -->
+    <main class="stage panel" id="stage" aria-live="polite">
+      <figure class="cover"><img id="feature-cover" alt=""></figure>
+      <section class="feature">
+        <p class="label" id="feature-meta"></p>
+        <h2 class="title" id="feature-title"></h2>
+        <ol class="tracks scroll" id="feature-tracks"></ol>
+        <div class="actions" id="feature-actions"></div>
+      </section>
+      <nav class="shelf" id="shelf" aria-label="Discography"></nav>
+    </main>
 
-    <section id="discography" class="wrap">
-      <h2>Discography</h2>
-      <div id="releases" class="grid" aria-live="polite"><p class="muted">Loading releases…</p></div>
-    </section>
+    <!-- Side: shows + booking -->
+    <aside class="side">
+      <section class="panel shows">
+        <header class="panel-head"><h2 class="label">Live</h2><span class="dot" aria-hidden="true"></span></header>
+        <div id="shows" class="scroll list"><p class="muted">Loading dates…</p></div>
+      </section>
+      <section class="panel booking">
+        <h2 class="label">Booking &amp; Press</h2>
+        <p>Festivals, venues, interviews, labels.</p>
+        <div class="actions">
+          <button class="btn primary" type="button" id="open-contact">Send inquiry</button>
+          <a class="btn" href="/downloads/manacle-electronic-press-kit.pdf" download>Press kit</a>
+        </div>
+      </section>
+    </aside>
 
-    <section id="contact" class="wrap narrow">
-      <h2>Booking &amp; Press</h2>
-      <p class="lede">Festival bookings, tour dates, press or label inquiries.
-        <a href="/downloads/manacle-electronic-press-kit.pdf" download>Download the press kit (EPK)</a>.</p>
-      <form id="inquiry-form" novalidate>
-        <label>Name *<input name="name" required maxlength="100"></label>
-        <label>Email *<input name="email" type="email" required maxlength="150"></label>
-        <label>Inquiry type *
-          <select name="subject" required>
-            <option value="booking">Live booking / festival</option>
-            <option value="press">Press / interview</option>
-            <option value="merch">Merch / distribution</option>
-            <option value="general">General</option>
-          </select>
-        </label>
-        <label>Message *<textarea name="message" rows="5" required minlength="10" maxlength="3000"></textarea></label>
-        <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <button class="btn primary" type="submit">Dispatch Inquiry</button>
-        <p id="form-status" role="status"></p>
-      </form>
-    </section>
-  </main>
+    <footer class="bar">
+      <span>&copy; <span id="year"></span> Manacle</span>
+      <span class="muted">No Remorse Records</span>
+    </footer>
+  </div>
 
-  <footer>&copy; <span id="year"></span> MANACLE &bull; Toronto, Canada</footer>
+  <dialog id="contact" aria-labelledby="contact-title">
+    <form id="inquiry-form" method="dialog" novalidate>
+      <header class="panel-head">
+        <h2 class="label" id="contact-title">Booking &amp; Press Inquiry</h2>
+        <button class="icon" type="button" id="close-contact" aria-label="Close">&times;</button>
+      </header>
+      <div class="grid2">
+        <label>Name<input name="name" required maxlength="100" autocomplete="name"></label>
+        <label>Email<input name="email" type="email" required maxlength="150" autocomplete="email"></label>
+      </div>
+      <label>Inquiry type
+        <select name="subject" required>
+          <option value="booking">Live booking / festival</option>
+          <option value="press">Press / interview</option>
+          <option value="merch">Merch / distribution</option>
+          <option value="general">General</option>
+        </select>
+      </label>
+      <label>Message<textarea name="message" rows="5" required minlength="10" maxlength="3000"></textarea></label>
+      <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <div class="actions">
+        <button class="btn primary" type="submit">Dispatch</button>
+        <p id="form-status" role="status" class="muted"></p>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>
