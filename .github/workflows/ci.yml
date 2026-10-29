@@ -1,0 +1,26 @@
+name: CI
+
+# Checks only. Deploys, D1 migrations, variables and secrets are all handled by Cloudflare
+# Workers Builds (Git integration) — no Cloudflare credentials are stored in GitHub.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      # Validate migrations + seed against a throwaway local D1.
+      - run: npm run db:migrate:local
+      - run: npm run db:seed:local

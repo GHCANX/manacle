@@ -1,3 +1,4 @@
-# Copy to .dev.vars for local overrides of wrangler.jsonc "vars" (never commit .dev.vars).
-SITE_CANONICAL_URL=http://localhost:8788
+# Local-only values for `npm run dev`. Copy to .dev.vars (gitignored).
+# Production values are set in the Cloudflare dashboard: Worker → Settings → Variables and Secrets.
+SITE_CANONICAL_URL=http://localhost:8787
 CONTACT_RECIPIENT_EMAIL=booking@manacle.net
