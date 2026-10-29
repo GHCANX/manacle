@@ -1,9 +1,9 @@
-import type { Env } from '../../src/env';
-import { json } from '../../src/http';
-import { validateInquiry } from '../../src/inquiry';
+import type { Env } from '../env';
+import { json } from '../http';
+import { validateInquiry } from '../inquiry';
 
 // POST /api/inquiries  (JSON or form-encoded) -> stores a booking/press inquiry
-export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+export async function postInquiry(request: Request, env: Env): Promise<Response> {
   const type = request.headers.get('content-type') ?? '';
   let input: Record<string, unknown>;
   try {
@@ -32,4 +32,4 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   // Hook for email notification to env.CONTACT_RECIPIENT_EMAIL (e.g. Cloudflare Email
   // Routing `send_email` binding or a transactional email API) goes here.
   return json({ ok: true }, { status: 201 });
-};
+}

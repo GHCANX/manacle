@@ -1,24 +1,30 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Cloudflare Pages project. Functions in /functions are compiled automatically.
+  // Worker + static assets, built and deployed by Cloudflare Workers Builds (Git integration).
   "name": "manacle",
-  "pages_build_output_dir": "./dist",
+  "main": "src/index.ts",
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
 
-  // Plain-text config. Secrets (if any) go through `wrangler pages secret put`.
-  "vars": {
-    "SITE_CANONICAL_URL": "https://manacle.net",
-    "CONTACT_RECIPIENT_EMAIL": "booking@manacle.net"
+  // Static site; the Worker runs first so it can apply canonical-domain redirects.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true
   },
+
+  // Variables (SITE_CANONICAL_URL, CONTACT_RECIPIENT_EMAIL) and secrets live in the Cloudflare
+  // dashboard, not in this file. keep_vars stops deploys from wiping them.
+  "keep_vars": true,
 
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "manacle-db",
-      // Replace with the id printed by `npx wrangler d1 create manacle-db`.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "ba47d7e7-9a05-434b-b0e0-c5c5732936e0",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+
+  "observability": { "enabled": true }
 }
