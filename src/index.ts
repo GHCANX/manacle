@@ -7,6 +7,7 @@ import { postInquiry } from './routes/inquiries';
 import { getReleases } from './routes/releases';
 import { getShows } from './routes/shows';
 import { getPosts } from './routes/posts';
+import { getProducts } from './routes/products';
 
 // Used when SITE_CANONICAL_URL isn't configured on the deployment.
 const DEFAULT_CANONICAL_URL = 'https://manacle.net';
@@ -29,6 +30,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       if (pathname === '/api/shows' && method === 'GET') return await getShows(request, env);
       if (pathname === '/api/posts' && method === 'GET') return await getPosts(env);
       if (pathname === '/api/releases' && method === 'GET') return await getReleases(env);
+      if (pathname === '/api/products' && method === 'GET') return await getProducts(env);
       if (pathname === '/api/audio' && method === 'GET') return await getAudioIndex(env);
       if (pathname === '/api/inquiries' && method === 'POST') return await postInquiry(request, env);
     } catch (err) {
