@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildMailgunRequest, mailgunConfig, sendMail } from '../src/mail/mailgun';
 import { inquiryNotification } from '../src/routes/inquiries';
 
@@ -14,6 +14,12 @@ describe('mailgunConfig', () => {
       from: 'MANACLE <noreply@mg.manacle.net>',
       apiBase: 'https://api.mailgun.net',
     });
+  });
+  it('rejects an API URL given as the domain', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(mailgunConfig({ MAILGUN_API_KEY: 'k', MAILGUN_DOMAIN: 'https://api.mailgun.net' })).toBeNull();
+    expect(error).toHaveBeenCalledOnce();
+    error.mockRestore();
   });
 });
 

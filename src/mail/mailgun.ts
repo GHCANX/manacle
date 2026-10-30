@@ -31,6 +31,11 @@ export function mailgunConfig(env: {
 }): MailgunConfig | null {
   const { MAILGUN_API_KEY: apiKey, MAILGUN_DOMAIN: domain } = env;
   if (!apiKey || !domain) return null;
+  if (domain.includes('://') || domain.includes('/')) {
+    // A common mix-up: the API URL belongs in MAILGUN_API_BASE, not MAILGUN_DOMAIN.
+    console.error(`MAILGUN_DOMAIN must be the sending domain (e.g. mg.manacle.net), not a URL: ${domain}`);
+    return null;
+  }
   return {
     apiKey,
     domain,
