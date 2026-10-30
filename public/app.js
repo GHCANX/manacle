@@ -1,5 +1,5 @@
 import { bandcampPlayer } from './bandcamp.js';
-import { AudioController, mountDock, playable } from './player.js';
+import { AudioController, mountDock, playable, versioned } from './player.js';
 
 // Built-in catalog (from Bandcamp). Used when the API has no releases yet.
 const BANDCAMP = 'https://manacleheavymetal.bandcamp.com';
@@ -26,19 +26,19 @@ const $ = (id) => document.getElementById(id);
 // Resized copies sit next to each cover: <name>-600.webp and <name>-160.webp (thumbnails).
 const RESIZED = /^\/images\/(demonstration-of-force|no-fear-to-persevere|logo)\.webp$/;
 const COVER_SIZES = '(max-width: 900px) 90vw, 40vw';
-const thumb = (src) => (RESIZED.test(src) ? src.replace(/\.webp$/, '-160.webp') : src);
+const thumb = (src) => versioned(RESIZED.test(src) ? src.replace(/\.webp$/, '-160.webp') : src);
 function setCover(img, src) {
   // Already showing it (e.g. the first cover, which ships in the HTML): resetting src/srcset
   // would make the browser re-evaluate the image and push LCP back.
-  if (img.getAttribute('src') === src) return;
+  if (img.getAttribute('src') === versioned(src)) return;
   // srcset/sizes first, so the browser picks one file instead of fetching src too.
   if (RESIZED.test(src) && !src.startsWith('/images/logo')) {
     img.sizes = COVER_SIZES;
-    img.srcset = ['600', '800'].map((w) => `${src.replace(/\.webp$/, `-${w}.webp`)} ${w}w`).concat(`${src} 1200w`).join(', ');
+    img.srcset = ['600', '800'].map((w) => `${versioned(src.replace(/\.webp$/, `-${w}.webp`))} ${w}w`).concat(`${versioned(src)} 1200w`).join(', ');
   } else {
     img.removeAttribute('srcset');
   }
-  img.src = src;
+  img.src = versioned(src);
 }
 const el = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
@@ -243,11 +243,14 @@ for (const t of tabs) {
 }
 
 // ---------- Views (Music / Gallery / Shop) ----------
-// Hash routes swap the stage in place: no reload, and the page never scrolls.
+// Path routes (/, /gallery, /shop) swap the stage in place: no reload, and the page never scrolls.
+// The Worker serves the same HTML for each path, with the right view already shown.
 const VIEWS = ['music', 'gallery', 'shop'];
+const TITLES = { music: 'MANACLE | Heavy Metal from Toronto', gallery: 'Gallery | MANACLE', shop: 'Shop | MANACLE' };
 function showView() {
-  const name = location.hash.replace(/^#\/?/, '') || 'music';
+  const name = location.pathname.replace(/^\/|\/$/g, '') || 'music';
   const view = VIEWS.includes(name) ? name : 'music';
+  document.title = TITLES[view];
   for (const v of VIEWS) {
     $(`view-${v}`).hidden = v !== view;
     $(`side-${v}`).hidden = v !== view;
@@ -257,7 +260,15 @@ function showView() {
     else a.removeAttribute('aria-current');
   }
 }
-addEventListener('hashchange', showView);
+for (const a of document.querySelectorAll('a[data-view]')) {
+  a.addEventListener('click', (e) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (a.pathname !== location.pathname) history.pushState(null, '', a.pathname);
+    showView();
+  });
+}
+addEventListener('popstate', showView);
 
 // External links dropdown: close on outside click, Escape or after picking a link.
 const external = $('external');
@@ -343,6 +354,9 @@ $('year').textContent = new Date().getFullYear();
 renderShelf();
 renderGallery();
 renderShop();
+// Old hash links (#/gallery, #/shop) from before path routes.
+const legacy = /^#\/(gallery|shop)?$/.exec(location.hash);
+if (legacy) history.replaceState(null, '', `/${legacy[1] ?? ''}`);
 showView();
 loadReleases();
 loadPosts();

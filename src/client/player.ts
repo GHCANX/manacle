@@ -33,6 +33,11 @@ export interface PlayerState {
 
 const VOLUME_KEY = 'manacle.volume';
 
+// Image URL -> content hash, stamped by scripts/build.mjs; unbuilt `wrangler dev` serves plain paths.
+declare const __IMAGE_VERSIONS__: Record<string, string> | undefined;
+const IMAGE_V: Record<string, string> = typeof __IMAGE_VERSIONS__ === 'undefined' ? {} : __IMAGE_VERSIONS__;
+export const versioned = (src: string): string => (IMAGE_V[src] ? `${src}?v=${IMAGE_V[src]}` : src);
+
 export const playable = (t: Track | undefined | null): t is Track & { audio_url: string } => !!t?.audio_url;
 
 export function formatTime(s: number): string {
@@ -276,7 +281,7 @@ export function mountDock(root: HTMLElement, player: AudioController): void {
     if (!s.track || !s.release) return;
     root.hidden = false;
     requestAnimationFrame(() => document.body.classList.add('dock-open'));
-    art.src = s.release.cover_art_url ?? '/images/logo.png';
+    art.src = versioned(s.release.cover_art_url ?? '/images/logo.png');
     title.textContent = s.track.title;
     sub.textContent = s.error ?? `${s.release.title} · ${formatTime(s.duration)}`;
     root.classList.toggle('is-error', !!s.error);

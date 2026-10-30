@@ -1,6 +1,7 @@
 import { canonicalRedirect } from './canonical';
 import type { Env } from './env';
 import { json } from './http';
+import { pageFor, rewritePage, trailingSlashRedirect } from './pages';
 import { getAudio, getAudioIndex } from './routes/audio';
 import { postInquiry } from './routes/inquiries';
 import { getReleases } from './routes/releases';
@@ -19,7 +20,8 @@ const SECURITY_HEADERS: Record<string, string> = {
 };
 
 async function route(request: Request, env: Env): Promise<Response> {
-  const { pathname } = new URL(request.url);
+  const url = new URL(request.url);
+  const { pathname } = url;
   const method = request.method;
 
   if (pathname.startsWith('/api/')) {
@@ -38,6 +40,15 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   if (pathname.startsWith('/audio/') && (method === 'GET' || method === 'HEAD')) {
     return getAudio(request, env, decodeURIComponent(pathname.slice('/audio/'.length)));
+  }
+
+  const slashless = trailingSlashRedirect(pathname);
+  if (slashless) return Response.redirect(new URL(slashless + url.search, url).toString(), 301);
+  const page = pageFor(pathname);
+  if (page && page !== 'music') {
+    const html = await env.ASSETS.fetch(new Request(new URL('/', url), request));
+    if (!html.ok) return html;
+    return rewritePage(html, page, env.SITE_CANONICAL_URL || DEFAULT_CANONICAL_URL);
   }
 
   const asset = await env.ASSETS.fetch(request);
