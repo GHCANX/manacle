@@ -79,8 +79,14 @@
           <p class="eyebrow" id="product-category"></p>
           <h2 class="title" id="product-title"></h2>
           <p class="muted" id="product-desc"></p>
-          <p class="price" id="product-price"></p>
-          <button class="btn" type="button" disabled>Coming soon</button>
+          <p class="price" id="product-price" hidden></p>
+          <!-- Music only: Bandcamp's own player, so fans can preview before buying. -->
+          <div class="player product-player" id="product-player" hidden>
+            <div class="player-frame" id="product-player-frame"></div>
+          </div>
+          <!-- Checkout is Bandcamp's: the button opens the item's Bandcamp page, where the purchase happens. -->
+          <a class="btn primary buy" id="product-buy" href="https://manacleheavymetal.bandcamp.com/merch" target="_blank" rel="noopener">Buy on Bandcamp ↗</a>
+          <p class="caption">Payment and shipping by Bandcamp</p>
         </div>
       </div>
     </section>

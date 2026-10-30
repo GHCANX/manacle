@@ -120,6 +120,35 @@ primary one.
 `EmbeddedPlayer/album=<id>` (or `track=<id>`). The page source also has it as `"item_id":`. Store it in
 `releases.bandcamp_item_type` / `releases.bandcamp_item_id`, or in `CATALOG` in `public/app.js`.
 
+## Shop (Bandcamp storefront)
+
+`/shop` lists what's for sale. **Bandcamp is the store:** the site has no cart, prices or payment of its own.
+Each product's **Buy on Bandcamp** button opens that item's Bandcamp page in a new tab, where Bandcamp handles
+the cart, payment (card / PayPal), shipping, tax and download codes. No card data ever touches this site.
+
+- **Music** (`bandcamp_item_type` + `bandcamp_item_id` set) also shows Bandcamp's slim player as a preview,
+  themed like the fallback embed below. The iframe is only created while `/shop` is on screen.
+- **Merch** can't be embedded (Bandcamp only embeds albums and tracks), so it shows the photo + buy button.
+
+Products live in D1 `products` (migration `0005`); `public/app.js` has a built-in copy used until the table has rows.
+
+| Column | Example |
+|---|---|
+| `title`, `format`, `description` | `Logo T-Shirt`, `Shirt`, … |
+| `category` | `Music`, `Apparel` or `Accessories` (sidebar filters) |
+| `image_url` | `/images/shop/logo-shirt.webp` (any aspect ratio; it's letterboxed) |
+| `bandcamp_url` | `https://manacleheavymetal.bandcamp.com/merch/logo-t-shirt`: the item's own page, so the fan lands on its buy button |
+| `bandcamp_item_type` / `bandcamp_item_id` | music only, e.g. `album` / `3896481451` |
+| `price_label` | optional hint (`CA$25`). Bandcamp's price is what's charged, so leave it empty if you'd rather not keep two in sync |
+| `sold_out` | `1` shows "Sold out · View on Bandcamp" |
+| `sort_order` | lower first |
+
+```bash
+npx wrangler d1 execute DB --remote --command "INSERT INTO products (title, category, format, image_url, bandcamp_url, sort_order) VALUES ('Logo T-Shirt', 'Apparel', 'Shirt', '/images/logo.webp', 'https://manacleheavymetal.bandcamp.com/merch/logo-t-shirt', 3)"
+```
+
+`/api/products` is cached for 5 minutes.
+
 ## Domains
 
 `manacle.net` is canonical (`SITE_CANONICAL_URL`). Requests to `manacleband.com`, `www.manacleband.com`

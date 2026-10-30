@@ -27,3 +27,12 @@ INSERT INTO tracks (release_id, track_number, title, duration_seconds) VALUES
   (2, 4, 'Live Fast, Die Fast',  243),
   (2, 5, 'Witches Hallow',       283),
   (2, 6, 'Stand Tall',           264);
+
+-- Shop: music links to the album page (Bandcamp's player is shown as a preview); merch links to Bandcamp's
+-- merch page until each item's own /merch/<slug> URL is filled in.
+DELETE FROM products;
+INSERT INTO products (title, category, format, description, image_url, bandcamp_url, bandcamp_item_type, bandcamp_item_id, sort_order) VALUES
+  ('Demonstration of Force', 'Music',       'EP',    'The 2026 EP. Three tracks of traditional heavy metal.',  '/images/demonstration-of-force.webp', 'https://manacleheavymetal.bandcamp.com/album/demonstration-of-force', 'album', 3896481451, 1),
+  ('No Fear to Persevere',   'Music',       'LP',    'Debut full-length, released 2018 on No Remorse Records.', '/images/no-fear-to-persevere.webp',   'https://manacleheavymetal.bandcamp.com/album/no-fear-to-persevere-2', 'album', 1859837064, 2),
+  ('Logo T-Shirt',           'Apparel',     'Shirt', 'Classic Manacle logo shirt.',                             '/images/logo.webp',                   'https://manacleheavymetal.bandcamp.com/merch',                        NULL,    NULL,       3),
+  ('Logo Patch',             'Accessories', 'Patch', 'Woven logo patch for the battle vest.',                   '/images/logo.webp',                   'https://manacleheavymetal.bandcamp.com/merch',                        NULL,    NULL,       4);
