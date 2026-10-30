@@ -130,21 +130,30 @@ the cart, payment (card / PayPal), shipping, tax and download codes. No card dat
   themed like the fallback embed below. The iframe is only created while `/shop` is on screen.
 - **Merch** can't be embedded (Bandcamp only embeds albums and tracks), so it shows the photo + buy button.
 
+The shop lists only what's for sale on Bandcamp. Right now that's three digital releases, all "name your price":
+*Demonstration of Force* (EP), *Live (In the Moment)* (single) and *No Fear to Persevere* (LP). There's no
+merch or physical edition on Bandcamp yet (`/merch` redirects to the latest album).
+
 Products live in D1 `products` (migration `0005`); `public/app.js` has a built-in copy used until the table has rows.
+Product artwork is Bandcamp's own (`https://f4.bcbits.com/img/a<art_id>_0.jpg`), saved as
+`public/images/shop/<slug>.webp` with `-800`, `-600` and `-160` copies. The sidebar's category filters only
+appear once there's more than one category.
 
 | Column | Example |
 |---|---|
-| `title`, `format`, `description` | `Logo T-Shirt`, `Shirt`, … |
-| `category` | `Music`, `Apparel` or `Accessories` (sidebar filters) |
-| `image_url` | `/images/shop/logo-shirt.webp` (any aspect ratio; it's letterboxed) |
-| `bandcamp_url` | `https://manacleheavymetal.bandcamp.com/merch/logo-t-shirt`: the item's own page, so the fan lands on its buy button |
+| `title`, `format`, `description` | `Demonstration of Force`, `Digital EP`, … |
+| `category` | `Music`, `Apparel` or `Accessories` |
+| `image_url` | `/images/shop/demonstration-of-force.webp` (any aspect ratio; it's letterboxed) |
+| `bandcamp_url` | the item's own Bandcamp page (`/album/…`, `/track/…` or `/merch/…`), so the fan lands on its buy button |
 | `bandcamp_item_type` / `bandcamp_item_id` | music only, e.g. `album` / `3896481451` |
-| `price_label` | optional hint (`CA$25`). Bandcamp's price is what's charged, so leave it empty if you'd rather not keep two in sync |
+| `price_label` | optional hint (`Name your price`, `$25`). Bandcamp's price is what's charged |
 | `sold_out` | `1` shows "Sold out · View on Bandcamp" |
 | `sort_order` | lower first |
 
+Load the current catalogue into production (the `products` part of the seed, without touching shows or releases):
+
 ```bash
-npx wrangler d1 execute DB --remote --command "INSERT INTO products (title, category, format, image_url, bandcamp_url, sort_order) VALUES ('Logo T-Shirt', 'Apparel', 'Shirt', '/images/logo.webp', 'https://manacleheavymetal.bandcamp.com/merch/logo-t-shirt', 3)"
+npx wrangler d1 execute DB --remote --command "DELETE FROM products; INSERT INTO products (title, category, format, description, image_url, bandcamp_url, bandcamp_item_type, bandcamp_item_id, price_label, sort_order) VALUES ('Demonstration of Force', 'Music', 'Digital EP', 'The 2026 EP. Three tracks, as MP3, FLAC and more.', '/images/shop/demonstration-of-force.webp', 'https://manacleheavymetal.bandcamp.com/album/demonstration-of-force', 'album', 3896481451, 'Name your price', 1), ('Live (In the Moment)', 'Music', 'Digital single', 'The 2025 single, as MP3, FLAC and more.', '/images/shop/live-in-the-moment.webp', 'https://manacleheavymetal.bandcamp.com/track/live-in-the-moment', 'track', 1494439740, 'Name your price', 2), ('No Fear to Persevere', 'Music', 'Digital LP', 'Debut full-length, released 2018 on No Remorse Records. Six tracks, as MP3, FLAC and more.', '/images/shop/no-fear-to-persevere.webp', 'https://manacleheavymetal.bandcamp.com/album/no-fear-to-persevere-2', 'album', 1859837064, 'Name your price', 3)"
 ```
 
 `/api/products` is cached for 5 minutes.

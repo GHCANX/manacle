@@ -28,11 +28,9 @@ INSERT INTO tracks (release_id, track_number, title, duration_seconds) VALUES
   (2, 5, 'Witches Hallow',       283),
   (2, 6, 'Stand Tall',           264);
 
--- Shop: music links to the album page (Bandcamp's player is shown as a preview); merch links to Bandcamp's
--- merch page until each item's own /merch/<slug> URL is filled in.
+-- Shop: what's for sale on Bandcamp (all digital, name your price). Purchases happen on each item's Bandcamp page.
 DELETE FROM products;
-INSERT INTO products (title, category, format, description, image_url, bandcamp_url, bandcamp_item_type, bandcamp_item_id, sort_order) VALUES
-  ('Demonstration of Force', 'Music',       'EP',    'The 2026 EP. Three tracks of traditional heavy metal.',  '/images/demonstration-of-force.webp', 'https://manacleheavymetal.bandcamp.com/album/demonstration-of-force', 'album', 3896481451, 1),
-  ('No Fear to Persevere',   'Music',       'LP',    'Debut full-length, released 2018 on No Remorse Records.', '/images/no-fear-to-persevere.webp',   'https://manacleheavymetal.bandcamp.com/album/no-fear-to-persevere-2', 'album', 1859837064, 2),
-  ('Logo T-Shirt',           'Apparel',     'Shirt', 'Classic Manacle logo shirt.',                             '/images/logo.webp',                   'https://manacleheavymetal.bandcamp.com/merch',                        NULL,    NULL,       3),
-  ('Logo Patch',             'Accessories', 'Patch', 'Woven logo patch for the battle vest.',                   '/images/logo.webp',                   'https://manacleheavymetal.bandcamp.com/merch',                        NULL,    NULL,       4);
+INSERT INTO products (title, category, format, description, image_url, bandcamp_url, bandcamp_item_type, bandcamp_item_id, price_label, sort_order) VALUES
+  ('Demonstration of Force', 'Music', 'Digital EP',     'The 2026 EP. Three tracks, as MP3, FLAC and more.',                                           '/images/shop/demonstration-of-force.webp', 'https://manacleheavymetal.bandcamp.com/album/demonstration-of-force', 'album', 3896481451, 'Name your price', 1),
+  ('Live (In the Moment)',   'Music', 'Digital single', 'The 2025 single, as MP3, FLAC and more.',                                                     '/images/shop/live-in-the-moment.webp',     'https://manacleheavymetal.bandcamp.com/track/live-in-the-moment',     'track', 1494439740, 'Name your price', 2),
+  ('No Fear to Persevere',   'Music', 'Digital LP',     'Debut full-length, released 2018 on No Remorse Records. Six tracks, as MP3, FLAC and more.', '/images/shop/no-fear-to-persevere.webp',   'https://manacleheavymetal.bandcamp.com/album/no-fear-to-persevere-2', 'album', 1859837064, 'Name your price', 3);
