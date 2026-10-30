@@ -20,7 +20,7 @@ const SECURITY_HEADERS: Record<string, string> = {
   'permissions-policy': 'camera=(), microphone=(), geolocation=()',
 };
 
-async function route(request: Request, env: Env): Promise<Response> {
+async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   const { pathname } = url;
   const method = request.method;
@@ -32,7 +32,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       if (pathname === '/api/releases' && method === 'GET') return await getReleases(env);
       if (pathname === '/api/products' && method === 'GET') return await getProducts(env);
       if (pathname === '/api/audio' && method === 'GET') return await getAudioIndex(env);
-      if (pathname === '/api/inquiries' && method === 'POST') return await postInquiry(request, env);
+      if (pathname === '/api/inquiries' && method === 'POST') return await postInquiry(request, env, ctx);
     } catch (err) {
       console.error(err);
       return json({ error: 'Service unavailable' }, { status: 503 });
@@ -70,14 +70,14 @@ export function isFileRequest(pathname: string): boolean {
 }
 
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
     const target = canonicalRedirect(
       request.url,
       env.SITE_CANONICAL_URL || DEFAULT_CANONICAL_URL,
     );
     if (target) return Response.redirect(target, 301);
 
-    const response = await route(request, env);
+    const response = await route(request, env, ctx);
     const res = new Response(response.body, response);
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.headers.set(k, v);
     // Pages always revalidates HTML so it never references stale hashed assets.

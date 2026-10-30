@@ -3,7 +3,9 @@
 Serverless site for the heavy metal band **MANACLE** (Toronto), running entirely on Cloudflare:
 
 - **Cloudflare Pages (advanced mode)** — `public/` served at the edge, `src/index.ts` (bundled to `_worker.js`) handles the API and domain redirects
-- **Cloudflare D1** — shows, releases, tracks, inquiries
+- **Cloudflare D1** — shows, releases, tracks, inquiries, inbound email
+- **Mailgun** — outbound email (contact-form notifications)
+- **Cloudflare Email Routing + an Email Worker** — inbound email (`src/email.ts`, deployed separately)
 - **Cloudflare Pages Git integration** — builds and deploys on push to `main`
 - **GitHub Actions** — checks only (typecheck, tests, build, migration dry-run). No Cloudflare secrets in GitHub.
 
@@ -16,7 +18,10 @@ src/
   routes/audio.ts       GET /audio/<key> from R2, with Range support
   routes/shows.ts       GET  /api/shows[?all=1]
   routes/releases.ts    GET  /api/releases   (with tracklists)
-  routes/inquiries.ts   POST /api/inquiries  (JSON or form; honeypot field "website")
+  routes/inquiries.ts   POST /api/inquiries  (JSON or form; honeypot field "website"), emails the band
+  mail/mailgun.ts       outbound email via the Mailgun HTTP API
+  mail/inbound.ts       parse (postal-mime) + store inbound email
+  email.ts              Email Routing worker: store in D1, forward to EMAIL_FORWARD_TO
   canonical.ts          redirect logic
   inquiry.ts            validation
   env.ts                binding / variable types
@@ -25,6 +30,7 @@ seeds/seed.sql          sample data
 public/                 static site (index.html, app.js, styles.css, EPK)
 test/                   vitest unit tests
 wrangler.jsonc          Worker config, D1 binding, assets, nodejs_compat
+wrangler.email.jsonc    Email Routing worker config (manacle-email)
 ```
 
 ## Local development
@@ -158,6 +164,68 @@ npx wrangler d1 execute DB --remote --command "DELETE FROM products; INSERT INTO
 
 `/api/products` is cached for 5 minutes.
 
+## Email
+
+### Outbound — Mailgun
+
+When the contact form saves an inquiry, the worker emails it to `CONTACT_RECIPIENT_EMAIL` through the
+[Mailgun HTTP API](https://documentation.mailgun.com/docs/mailgun/api-reference/send/mailgun/messages)
+(`src/mail/mailgun.ts`; Workers can't use SMTP). **Reply-To** is the sender, so hitting reply in your mail
+client answers them directly. Sending happens after the response (`waitUntil`) and failures are only logged,
+so a Mailgun outage never loses an inquiry: it's always in D1 first. With no `MAILGUN_API_KEY` /
+`MAILGUN_DOMAIN` set, nothing is sent.
+
+Setup:
+
+1. In Mailgun, add a sending domain. Use a subdomain such as **`mg.manacle.net`**, so its SPF/MX records
+   don't clash with Cloudflare Email Routing on the root domain.
+2. Add the DNS records Mailgun lists (SPF `TXT`, DKIM `TXT`, optional tracking `CNAME`) in
+   **Cloudflare → DNS** for `manacle.net`, with the proxy **off** (grey cloud). Wait for Mailgun to verify.
+3. Create a **Sending API key** (Mailgun → Domain settings → Sending keys).
+4. Set the variables below on the Pages project (`MAILGUN_API_KEY` as a **Secret**).
+
+`sendMail()` can be reused for any other outbound email (e.g. an admin reply tool); pass it
+`mailgunConfig(env)` and `{ to, subject, text, html?, replyTo?, tags? }`.
+
+### Inbound — Cloudflare Email Routing
+
+Pages can't receive email, so a small separate Worker, **`manacle-email`** (`src/email.ts`), does. For each
+message Email Routing hands it, it:
+
+1. parses it with [postal-mime](https://github.com/postalsys/postal-mime) and stores it in D1
+   `inbound_emails` (migration `0006`: sender, recipient, subject, text/HTML body, Message-ID, In-Reply-To),
+2. forwards the original to `EMAIL_FORWARD_TO` (if set), so it still lands in a normal inbox.
+
+If storing fails the message is still forwarded; if it can't be stored *or* forwarded, the worker throws so
+Email Routing reports a failure instead of silently dropping it.
+
+Setup:
+
+1. **Email → Email Routing** for `manacle.net` → enable. Cloudflare adds its MX and SPF records.
+2. **Destination addresses** → add and verify the inbox that should get copies (e.g. a Gmail address).
+3. Apply the migration (`npm run db:migrate:remote`, or let the `main` build do it), then deploy the worker:
+
+   ```bash
+   npm run deploy:email
+   ```
+
+4. **Workers & Pages → manacle-email → Settings → Variables**: `EMAIL_FORWARD_TO` = the verified address.
+5. **Email Routing → Routing rules**: for `booking@manacle.net` (and any others, or the **catch-all**),
+   action **Send to a Worker** → `manacle-email`.
+
+Since `CONTACT_RECIPIENT_EMAIL` is a routed address, contact-form notifications sent by Mailgun come back in
+through this worker too, so they're stored and forwarded like any other mail.
+
+Read what's arrived:
+
+```bash
+npx wrangler d1 execute DB --remote --command "SELECT id, received_at, from_address, subject FROM inbound_emails WHERE status = 'new' ORDER BY received_at DESC"
+```
+
+Try it locally with `npx wrangler dev -c wrangler.email.jsonc`, then post a raw message to
+`http://localhost:8787/cdn-cgi/handler/email?from=a@example.com&to=booking@manacle.net`
+(`curl --data-binary @message.eml`).
+
 ## Domains
 
 `manacle.net` is canonical (`SITE_CANONICAL_URL`). Requests to `manacleband.com`, `www.manacleband.com`
@@ -191,6 +259,10 @@ only used for local dev and migrations. Bindings and variables live on the Pages
 |---|---|
 | `SITE_CANONICAL_URL` | `https://manacle.net` |
 | `CONTACT_RECIPIENT_EMAIL` | e.g. `booking@manacle.net` |
+| `MAILGUN_API_KEY` | **Secret.** Mailgun sending API key |
+| `MAILGUN_DOMAIN` | Mailgun sending domain, e.g. `mg.manacle.net` |
+| `MAILGUN_FROM` | optional, default `MANACLE <noreply@MAILGUN_DOMAIN>` |
+| `MAILGUN_API_BASE` | optional, `https://api.eu.mailgun.net` for an EU-region domain |
 
 **Build variables** (optional, enables automatic D1 migrations on `main` builds)
 
