@@ -14,9 +14,3 @@ export interface Env {
   MAILGUN_API_BASE?: string; // https://api.eu.mailgun.net for EU-region domains
 }
 
-// The Email Routing Worker (src/email.ts, wrangler.email.jsonc).
-export interface EmailEnv {
-  DB: D1Database;
-  // Verified Email Routing destination that gets a copy of every inbound message.
-  EMAIL_FORWARD_TO?: string;
-}
