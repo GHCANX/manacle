@@ -24,7 +24,7 @@ const CATALOG = [
 const $ = (id) => document.getElementById(id);
 
 // Resized copies sit next to each cover: <name>-600.webp and <name>-160.webp (thumbnails).
-const RESIZED = /^\/images\/(demonstration-of-force|no-fear-to-persevere|logo)\.webp$/;
+const RESIZED = /^\/images\/(shop\/[a-z0-9-]+|demonstration-of-force|no-fear-to-persevere|logo)\.webp$/;
 const COVER_SIZES = '(max-width: 900px) 90vw, 40vw';
 const thumb = (src) => versioned(RESIZED.test(src) ? src.replace(/\.webp$/, '-160.webp') : src);
 function setCover(img, src) {
@@ -255,6 +255,7 @@ function showView() {
     $(`view-${v}`).hidden = v !== view;
     $(`side-${v}`).hidden = v !== view;
   }
+  renderProductPlayer();
   for (const a of document.querySelectorAll('.views [data-view]')) {
     if (a.dataset.view === view) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
@@ -314,40 +315,88 @@ function renderGallery() {
   showPhoto(0);
 }
 
-// ---------- Shop (display only: no cart or checkout yet) ----------
-const SHOP_CATEGORIES = ['All', 'Music', 'Apparel', 'Accessories'];
-const PRODUCTS = [
-  { title: 'Demonstration of Force', category: 'Music', format: 'EP', image: '/images/demonstration-of-force.webp',
-    description: 'The 2026 EP. Three tracks of traditional heavy metal.' },
-  { title: 'No Fear to Persevere', category: 'Music', format: 'LP', image: '/images/no-fear-to-persevere.webp',
-    description: 'Debut full-length, released 2018 on No Remorse Records.' },
-  { title: 'Logo T-Shirt', category: 'Apparel', format: 'Shirt', image: '/images/logo.webp',
-    description: 'Classic Manacle logo shirt.' },
-  { title: 'Logo Patch', category: 'Accessories', format: 'Patch', image: '/images/logo.webp',
-    description: 'Woven logo patch for the battle vest.' },
+// ---------- Shop ----------
+// Bandcamp is the store: every product links to its Bandcamp page, where the cart, payment and
+// download happen, and shows Bandcamp's player as a preview. The list comes from the D1 `products`
+// table; this built-in copy mirrors what's on Bandcamp and is used until that has rows.
+// Artwork is Bandcamp's, saved as public/images/shop/<slug>.webp with -800/-600/-160 sizes.
+let products = [
+  { title: 'Demonstration of Force', category: 'Music', format: 'Digital EP', image: '/images/shop/demonstration-of-force.webp',
+    description: 'The 2026 EP. Three tracks, as MP3, FLAC and more.', price: 'Name your price',
+    bandcamp_url: `${BANDCAMP}/album/demonstration-of-force`, bandcamp_item: { type: 'album', id: 3896481451 } },
+  { title: 'Live (In the Moment)', category: 'Music', format: 'Digital single', image: '/images/shop/live-in-the-moment.webp',
+    description: 'The 2025 single, as MP3, FLAC and more.', price: 'Name your price',
+    bandcamp_url: `${BANDCAMP}/track/live-in-the-moment`, bandcamp_item: { type: 'track', id: 1494439740 } },
+  { title: 'No Fear to Persevere', category: 'Music', format: 'Digital LP', image: '/images/shop/no-fear-to-persevere.webp',
+    description: 'Debut full-length, released 2018 on No Remorse Records. Six tracks, as MP3, FLAC and more.', price: 'Name your price',
+    bandcamp_url: `${BANDCAMP}/album/no-fear-to-persevere-2`, bandcamp_item: { type: 'album', id: 1859837064 } },
 ];
 let shopCategory = 'All';
+let product = null;
+
+// API rows use the D1 column names.
+const fromRow = (r) => ({
+  title: r.title, category: r.category, format: r.format, description: r.description ?? '',
+  image: r.image_url ?? '/images/logo.webp', bandcamp_url: r.bandcamp_url, price: r.price_label,
+  sold_out: Boolean(r.sold_out),
+  bandcamp_item: r.bandcamp_item_id ? { type: r.bandcamp_item_type, id: r.bandcamp_item_id } : null,
+});
+
+// The preview iframe is only built while the shop is on screen, so other pages never load Bandcamp.
+function renderProductPlayer() {
+  const frame = product && !$('view-shop').hidden ? bandcampPlayer(product, 'slim') : null;
+  $('product-player').hidden = !frame;
+  $('product-player-frame').replaceChildren(...(frame ? [frame] : []));
+}
 
 function showProduct(p) {
+  product = p;
   setCover($('product-image'), p.image);
   $('product-image').alt = p.title;
   $('product-category').textContent = `${p.category} · ${p.format}`;
   $('product-title').textContent = p.title;
   $('product-desc').textContent = p.description;
-  $('product-price').textContent = p.price ?? 'Price TBA';
+  // Bandcamp's price is the one charged; a label here is only a hint.
+  $('product-price').textContent = p.price ?? '';
+  $('product-price').hidden = !p.price;
+  const buy = $('product-buy');
+  buy.href = p.bandcamp_url;
+  buy.textContent = p.sold_out ? 'Sold out · View on Bandcamp ↗' : 'Buy on Bandcamp ↗';
+  buy.classList.toggle('primary', !p.sold_out);
+  buy.setAttribute('aria-label', `${p.sold_out ? 'View' : 'Buy'} ${p.title} on Bandcamp (opens in a new tab)`);
   for (const b of $('shop-products').children) b.setAttribute('aria-current', String(b.product === p));
+  renderProductPlayer();
 }
 
+// Stacked layout: the product list sits below the stage, so bring the picked product into view.
+const stacked = matchMedia('(max-width: 900px), (max-height: 560px)');
+
 function renderShop() {
-  $('shop-filters').replaceChildren(...SHOP_CATEGORIES.map((c) =>
+  // Only categories that have products; no filter row when there's just one.
+  const categories = ['All', ...new Set(products.map((p) => p.category))];
+  $('shop-filters').hidden = categories.length < 3;
+  $('shop-filters').replaceChildren(...categories.map((c) =>
     el('button', { type: 'button', textContent: c, ariaPressed: String(c === shopCategory),
       onclick: () => { shopCategory = c; renderShop(); } })));
-  const items = PRODUCTS.filter((p) => shopCategory === 'All' || p.category === shopCategory);
+  const items = products.filter((p) => shopCategory === 'All' || p.category === shopCategory);
   $('shop-products').replaceChildren(...items.map((p) =>
-    el('button', { type: 'button', product: p, onclick: () => showProduct(p) },
-      el('img', { src: thumb(p.image), alt: '', loading: 'lazy' }),
-      el('strong', { textContent: p.title }), el('small', { textContent: `${p.category} · ${p.format}` }))));
-  if (items.length) showProduct(items[0]);
+    el('button', { type: 'button', product: p, onclick: () => {
+      showProduct(p);
+      if (stacked.matches) $('view-shop').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } },
+    el('img', { src: thumb(p.image), alt: '', loading: 'lazy' }),
+    el('strong', { textContent: p.title }),
+    el('small', { textContent: [p.format, p.price, p.sold_out && 'Sold out'].filter(Boolean).join(' · ') }))));
+  if (items.length) showProduct(items.includes(product) ? product : items[0]);
+}
+
+async function loadProducts() {
+  try {
+    const rows = await getJSON('/api/products');
+    if (rows.length) products = rows.map(fromRow);
+  } catch { return; /* keep built-in list */ }
+  product = null;
+  renderShop();
 }
 
 $('year').textContent = new Date().getFullYear();
@@ -360,3 +409,4 @@ if (legacy) history.replaceState(null, '', `/${legacy[1] ?? ''}`);
 showView();
 loadReleases();
 loadPosts();
+loadProducts();
