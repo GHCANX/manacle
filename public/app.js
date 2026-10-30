@@ -1,5 +1,5 @@
 import { bandcampPlayer } from './bandcamp.js';
-import { AudioController, mountDock, playable } from './player.js';
+import { AudioController, mountDock, playable, versioned } from './player.js';
 
 // Built-in catalog (from Bandcamp). Used when the API has no releases yet.
 const BANDCAMP = 'https://manacleheavymetal.bandcamp.com';
@@ -26,19 +26,19 @@ const $ = (id) => document.getElementById(id);
 // Resized copies sit next to each cover: <name>-600.webp and <name>-160.webp (thumbnails).
 const RESIZED = /^\/images\/(demonstration-of-force|no-fear-to-persevere|logo)\.webp$/;
 const COVER_SIZES = '(max-width: 900px) 90vw, 40vw';
-const thumb = (src) => (RESIZED.test(src) ? src.replace(/\.webp$/, '-160.webp') : src);
+const thumb = (src) => versioned(RESIZED.test(src) ? src.replace(/\.webp$/, '-160.webp') : src);
 function setCover(img, src) {
   // Already showing it (e.g. the first cover, which ships in the HTML): resetting src/srcset
   // would make the browser re-evaluate the image and push LCP back.
-  if (img.getAttribute('src') === src) return;
+  if (img.getAttribute('src') === versioned(src)) return;
   // srcset/sizes first, so the browser picks one file instead of fetching src too.
   if (RESIZED.test(src) && !src.startsWith('/images/logo')) {
     img.sizes = COVER_SIZES;
-    img.srcset = ['600', '800'].map((w) => `${src.replace(/\.webp$/, `-${w}.webp`)} ${w}w`).concat(`${src} 1200w`).join(', ');
+    img.srcset = ['600', '800'].map((w) => `${versioned(src.replace(/\.webp$/, `-${w}.webp`))} ${w}w`).concat(`${versioned(src)} 1200w`).join(', ');
   } else {
     img.removeAttribute('srcset');
   }
-  img.src = src;
+  img.src = versioned(src);
 }
 const el = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
