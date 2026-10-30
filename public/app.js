@@ -243,11 +243,14 @@ for (const t of tabs) {
 }
 
 // ---------- Views (Music / Gallery / Shop) ----------
-// Hash routes swap the stage in place: no reload, and the page never scrolls.
+// Path routes (/, /gallery, /shop) swap the stage in place: no reload, and the page never scrolls.
+// The Worker serves the same HTML for each path, with the right view already shown.
 const VIEWS = ['music', 'gallery', 'shop'];
+const TITLES = { music: 'MANACLE | Heavy Metal from Toronto', gallery: 'Gallery | MANACLE', shop: 'Shop | MANACLE' };
 function showView() {
-  const name = location.hash.replace(/^#\/?/, '') || 'music';
+  const name = location.pathname.replace(/^\/|\/$/g, '') || 'music';
   const view = VIEWS.includes(name) ? name : 'music';
+  document.title = TITLES[view];
   for (const v of VIEWS) {
     $(`view-${v}`).hidden = v !== view;
     $(`side-${v}`).hidden = v !== view;
@@ -257,7 +260,15 @@ function showView() {
     else a.removeAttribute('aria-current');
   }
 }
-addEventListener('hashchange', showView);
+for (const a of document.querySelectorAll('a[data-view]')) {
+  a.addEventListener('click', (e) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (a.pathname !== location.pathname) history.pushState(null, '', a.pathname);
+    showView();
+  });
+}
+addEventListener('popstate', showView);
 
 // External links dropdown: close on outside click, Escape or after picking a link.
 const external = $('external');
@@ -343,6 +354,9 @@ $('year').textContent = new Date().getFullYear();
 renderShelf();
 renderGallery();
 renderShop();
+// Old hash links (#/gallery, #/shop) from before path routes.
+const legacy = /^#\/(gallery|shop)?$/.exec(location.hash);
+if (legacy) history.replaceState(null, '', `/${legacy[1] ?? ''}`);
 showView();
 loadReleases();
 loadPosts();
