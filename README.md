@@ -4,6 +4,8 @@ Serverless site for the heavy metal band **MANACLE** (Toronto), running entirely
 
 - **Cloudflare Pages (advanced mode)** — `public/` served at the edge, `src/index.ts` (bundled to `_worker.js`) handles the API and domain redirects
 - **Cloudflare D1** — shows, releases, tracks, inquiries
+- **Mailgun** — outbound email (contact-form notifications)
+- **Cloudflare Email Routing** — inbound email, forwarded to real inboxes (dashboard config only)
 - **Cloudflare Pages Git integration** — builds and deploys on push to `main`
 - **GitHub Actions** — checks only (typecheck, tests, build, migration dry-run). No Cloudflare secrets in GitHub.
 
@@ -16,7 +18,8 @@ src/
   routes/audio.ts       GET /audio/<key> from R2, with Range support
   routes/shows.ts       GET  /api/shows[?all=1]
   routes/releases.ts    GET  /api/releases   (with tracklists)
-  routes/inquiries.ts   POST /api/inquiries  (JSON or form; honeypot field "website")
+  routes/inquiries.ts   POST /api/inquiries  (JSON or form; honeypot field "website"), emails the band
+  mail/mailgun.ts       outbound email via the Mailgun HTTP API
   canonical.ts          redirect logic
   inquiry.ts            validation
   env.ts                binding / variable types
@@ -158,6 +161,50 @@ npx wrangler d1 execute DB --remote --command "DELETE FROM products; INSERT INTO
 
 `/api/products` is cached for 5 minutes.
 
+## Email
+
+### Outbound — Mailgun
+
+When the contact form saves an inquiry, the worker emails it to `CONTACT_RECIPIENT_EMAIL` through the
+[Mailgun HTTP API](https://documentation.mailgun.com/docs/mailgun/api-reference/send/mailgun/messages)
+(`src/mail/mailgun.ts`; Workers can't use SMTP). **Reply-To** is the sender, so hitting reply in your mail
+client answers them directly. Sending happens after the response (`waitUntil`) and failures are only logged,
+so a Mailgun outage never loses an inquiry: it's always in D1 first. With no `MAILGUN_API_KEY` /
+`MAILGUN_DOMAIN` set, nothing is sent.
+
+Setup:
+
+1. In Mailgun, add a sending domain. Use a subdomain such as **`mg.manacle.net`**, so its SPF/MX records
+   don't clash with Cloudflare Email Routing on the root domain.
+2. Add the DNS records Mailgun lists (SPF `TXT`, DKIM `TXT`, optional tracking `CNAME`) in
+   **Cloudflare → DNS** for `manacle.net`, with the proxy **off** (grey cloud). Wait for Mailgun to verify.
+3. Create a **Sending API key** (Mailgun → Domain settings → Sending keys).
+4. Set the variables below on the Pages project (`MAILGUN_API_KEY` as a **Secret**).
+
+`sendMail()` can be reused for any other outbound email (e.g. an admin reply tool); pass it
+`mailgunConfig(env)` and `{ to, subject, text, html?, replyTo?, tags? }`.
+
+### Inbound — Cloudflare Email Routing
+
+Receiving needs no code: **Cloudflare Email Routing** accepts mail for `@manacle.net` and forwards it to
+real inboxes. Nothing is stored by the site.
+
+1. **Email → Email Routing** for `manacle.net` → enable. Cloudflare adds its MX and SPF records
+   (leave them alone; Mailgun's records live on `mg.manacle.net`).
+2. **Destination addresses** → add each inbox that should receive mail (e.g. a Gmail address) and click the
+   verification link Cloudflare emails it.
+3. **Routing rules** → add a custom address per mailbox, action **Send to an email** → a verified destination:
+
+   | Custom address | Forward to |
+   |---|---|
+   | `booking@manacle.net` | band inbox |
+   | `press@manacle.net` | band inbox |
+   | catch-all (optional) | band inbox, or **Drop** |
+
+`CONTACT_RECIPIENT_EMAIL` should be one of these routed addresses, so contact-form notifications sent by
+Mailgun arrive through the same rule. To answer from `@manacle.net` rather than the destination inbox, add
+Mailgun's SMTP credentials to that inbox as a "send mail as" identity.
+
 ## Domains
 
 `manacle.net` is canonical (`SITE_CANONICAL_URL`). Requests to `manacleband.com`, `www.manacleband.com`
@@ -191,6 +238,10 @@ only used for local dev and migrations. Bindings and variables live on the Pages
 |---|---|
 | `SITE_CANONICAL_URL` | `https://manacle.net` |
 | `CONTACT_RECIPIENT_EMAIL` | e.g. `booking@manacle.net` |
+| `MAILGUN_API_KEY` | **Secret.** Mailgun sending API key |
+| `MAILGUN_DOMAIN` | Mailgun sending domain, e.g. `mg.manacle.net` |
+| `MAILGUN_FROM` | optional, default `MANACLE <noreply@MAILGUN_DOMAIN>` |
+| `MAILGUN_API_BASE` | optional, `https://api.eu.mailgun.net` for an EU-region domain |
 
 **Build variables** (optional, enables automatic D1 migrations on `main` builds)
 
