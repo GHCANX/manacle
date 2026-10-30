@@ -24,7 +24,7 @@ const CATALOG = [
 const $ = (id) => document.getElementById(id);
 
 // Resized copies sit next to each cover: <name>-600.webp and <name>-160.webp (thumbnails).
-const RESIZED = /^\/images\/(demonstration-of-force|no-fear-to-persevere|logo)\.webp$/;
+const RESIZED = /^\/images\/(shop\/[a-z0-9-]+|demonstration-of-force|no-fear-to-persevere|logo)\.webp$/;
 const COVER_SIZES = '(max-width: 900px) 90vw, 40vw';
 const thumb = (src) => versioned(RESIZED.test(src) ? src.replace(/\.webp$/, '-160.webp') : src);
 function setCover(img, src) {
@@ -316,22 +316,20 @@ function renderGallery() {
 }
 
 // ---------- Shop ----------
-// Bandcamp is the store: every product links to its Bandcamp page (/album/…, /merch/…), where the
-// cart, payment and shipping happen. Music also shows Bandcamp's player as a preview. The list comes
-// from the D1 `products` table; this built-in copy is used until that has rows.
-const SHOP_CATEGORIES = ['All', 'Music', 'Apparel', 'Accessories'];
+// Bandcamp is the store: every product links to its Bandcamp page, where the cart, payment and
+// download happen, and shows Bandcamp's player as a preview. The list comes from the D1 `products`
+// table; this built-in copy mirrors what's on Bandcamp and is used until that has rows.
+// Artwork is Bandcamp's, saved as public/images/shop/<slug>.webp with -800/-600/-160 sizes.
 let products = [
-  { title: 'Demonstration of Force', category: 'Music', format: 'EP', image: '/images/demonstration-of-force.webp',
-    description: 'The 2026 EP. Three tracks of traditional heavy metal.',
+  { title: 'Demonstration of Force', category: 'Music', format: 'Digital EP', image: '/images/shop/demonstration-of-force.webp',
+    description: 'The 2026 EP. Three tracks, as MP3, FLAC and more.', price: 'Name your price',
     bandcamp_url: `${BANDCAMP}/album/demonstration-of-force`, bandcamp_item: { type: 'album', id: 3896481451 } },
-  { title: 'No Fear to Persevere', category: 'Music', format: 'LP', image: '/images/no-fear-to-persevere.webp',
-    description: 'Debut full-length, released 2018 on No Remorse Records.',
+  { title: 'Live (In the Moment)', category: 'Music', format: 'Digital single', image: '/images/shop/live-in-the-moment.webp',
+    description: 'The 2025 single, as MP3, FLAC and more.', price: 'Name your price',
+    bandcamp_url: `${BANDCAMP}/track/live-in-the-moment`, bandcamp_item: { type: 'track', id: 1494439740 } },
+  { title: 'No Fear to Persevere', category: 'Music', format: 'Digital LP', image: '/images/shop/no-fear-to-persevere.webp',
+    description: 'Debut full-length, released 2018 on No Remorse Records. Six tracks, as MP3, FLAC and more.', price: 'Name your price',
     bandcamp_url: `${BANDCAMP}/album/no-fear-to-persevere-2`, bandcamp_item: { type: 'album', id: 1859837064 } },
-  // Replace with each item's own /merch/<slug> URL once it is listed on Bandcamp.
-  { title: 'Logo T-Shirt', category: 'Apparel', format: 'Shirt', image: '/images/logo.webp',
-    description: 'Classic Manacle logo shirt.', bandcamp_url: `${BANDCAMP}/merch` },
-  { title: 'Logo Patch', category: 'Accessories', format: 'Patch', image: '/images/logo.webp',
-    description: 'Woven logo patch for the battle vest.', bandcamp_url: `${BANDCAMP}/merch` },
 ];
 let shopCategory = 'All';
 let product = null;
@@ -374,7 +372,10 @@ function showProduct(p) {
 const stacked = matchMedia('(max-width: 900px), (max-height: 560px)');
 
 function renderShop() {
-  $('shop-filters').replaceChildren(...SHOP_CATEGORIES.map((c) =>
+  // Only categories that have products; no filter row when there's just one.
+  const categories = ['All', ...new Set(products.map((p) => p.category))];
+  $('shop-filters').hidden = categories.length < 3;
+  $('shop-filters').replaceChildren(...categories.map((c) =>
     el('button', { type: 'button', textContent: c, ariaPressed: String(c === shopCategory),
       onclick: () => { shopCategory = c; renderShop(); } })));
   const items = products.filter((p) => shopCategory === 'All' || p.category === shopCategory);
@@ -385,7 +386,7 @@ function renderShop() {
     } },
     el('img', { src: thumb(p.image), alt: '', loading: 'lazy' }),
     el('strong', { textContent: p.title }),
-    el('small', { textContent: [p.category, p.format, p.price, p.sold_out && 'Sold out'].filter(Boolean).join(' · ') }))));
+    el('small', { textContent: [p.format, p.price, p.sold_out && 'Sold out'].filter(Boolean).join(' · ') }))));
   if (items.length) showProduct(items.includes(product) ? product : items[0]);
 }
 
