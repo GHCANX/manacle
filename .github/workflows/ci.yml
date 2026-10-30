@@ -21,8 +21,6 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      # Bundle the Email Routing worker without deploying it.
-      - run: npx wrangler deploy -c wrangler.email.jsonc --dry-run --outdir dist-email
       # Validate migrations + seed against a throwaway local D1.
       - run: npm run db:migrate:local
       - run: npm run db:seed:local

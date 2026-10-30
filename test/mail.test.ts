@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { parseInbound } from '../src/mail/inbound';
 import { buildMailgunRequest, mailgunConfig, sendMail } from '../src/mail/mailgun';
 import { inquiryNotification } from '../src/routes/inquiries';
 
@@ -64,35 +63,5 @@ describe('inquiryNotification', () => {
     expect(n.replyTo).toBe('"Smith, Promo" <p@venue.com>');
     expect(n.text).toContain('Want you for a festival slot.');
     expect(n.tags).toEqual(['inquiry', 'booking']);
-  });
-});
-
-describe('parseInbound', () => {
-  it('extracts headers and bodies from a raw message', async () => {
-    const raw = [
-      'From: "Venue Booker" <booker@venue.com>',
-      'To: booking@manacle.net',
-      'Subject: Re: [Booking] New inquiry',
-      'Message-ID: <abc@venue.com>',
-      'In-Reply-To: <xyz@mg.manacle.net>',
-      'Content-Type: text/plain; charset=utf-8',
-      '',
-      'Saturday works for us.',
-      '',
-    ].join('\r\n');
-    const m = await parseInbound(raw, { from: 'bounce@venue.com', to: 'booking@manacle.net', rawSize: raw.length });
-    expect(m).toMatchObject({
-      envelopeFrom: 'bounce@venue.com',
-      envelopeTo: 'booking@manacle.net',
-      fromName: 'Venue Booker',
-      fromAddress: 'booker@venue.com',
-      subject: 'Re: [Booking] New inquiry',
-      messageId: '<abc@venue.com>',
-      inReplyTo: '<xyz@mg.manacle.net>',
-      html: null,
-      attachmentCount: 0,
-      rawSize: raw.length,
-    });
-    expect(m.text?.trim()).toBe('Saturday works for us.');
   });
 });

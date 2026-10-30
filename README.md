@@ -3,9 +3,9 @@
 Serverless site for the heavy metal band **MANACLE** (Toronto), running entirely on Cloudflare:
 
 - **Cloudflare Pages (advanced mode)** — `public/` served at the edge, `src/index.ts` (bundled to `_worker.js`) handles the API and domain redirects
-- **Cloudflare D1** — shows, releases, tracks, inquiries, inbound email
+- **Cloudflare D1** — shows, releases, tracks, inquiries
 - **Mailgun** — outbound email (contact-form notifications)
-- **Cloudflare Email Routing + an Email Worker** — inbound email (`src/email.ts`, deployed separately)
+- **Cloudflare Email Routing** — inbound email, forwarded to real inboxes (dashboard config only)
 - **Cloudflare Pages Git integration** — builds and deploys on push to `main`
 - **GitHub Actions** — checks only (typecheck, tests, build, migration dry-run). No Cloudflare secrets in GitHub.
 
@@ -20,8 +20,6 @@ src/
   routes/releases.ts    GET  /api/releases   (with tracklists)
   routes/inquiries.ts   POST /api/inquiries  (JSON or form; honeypot field "website"), emails the band
   mail/mailgun.ts       outbound email via the Mailgun HTTP API
-  mail/inbound.ts       parse (postal-mime) + store inbound email
-  email.ts              Email Routing worker: store in D1, forward to EMAIL_FORWARD_TO
   canonical.ts          redirect logic
   inquiry.ts            validation
   env.ts                binding / variable types
@@ -30,7 +28,6 @@ seeds/seed.sql          sample data
 public/                 static site (index.html, app.js, styles.css, EPK)
 test/                   vitest unit tests
 wrangler.jsonc          Worker config, D1 binding, assets, nodejs_compat
-wrangler.email.jsonc    Email Routing worker config (manacle-email)
 ```
 
 ## Local development
@@ -189,42 +186,24 @@ Setup:
 
 ### Inbound — Cloudflare Email Routing
 
-Pages can't receive email, so a small separate Worker, **`manacle-email`** (`src/email.ts`), does. For each
-message Email Routing hands it, it:
+Receiving needs no code: **Cloudflare Email Routing** accepts mail for `@manacle.net` and forwards it to
+real inboxes. Nothing is stored by the site.
 
-1. parses it with [postal-mime](https://github.com/postalsys/postal-mime) and stores it in D1
-   `inbound_emails` (migration `0006`: sender, recipient, subject, text/HTML body, Message-ID, In-Reply-To),
-2. forwards the original to `EMAIL_FORWARD_TO` (if set), so it still lands in a normal inbox.
+1. **Email → Email Routing** for `manacle.net` → enable. Cloudflare adds its MX and SPF records
+   (leave them alone; Mailgun's records live on `mg.manacle.net`).
+2. **Destination addresses** → add each inbox that should receive mail (e.g. a Gmail address) and click the
+   verification link Cloudflare emails it.
+3. **Routing rules** → add a custom address per mailbox, action **Send to an email** → a verified destination:
 
-If storing fails the message is still forwarded; if it can't be stored *or* forwarded, the worker throws so
-Email Routing reports a failure instead of silently dropping it.
+   | Custom address | Forward to |
+   |---|---|
+   | `booking@manacle.net` | band inbox |
+   | `press@manacle.net` | band inbox |
+   | catch-all (optional) | band inbox, or **Drop** |
 
-Setup:
-
-1. **Email → Email Routing** for `manacle.net` → enable. Cloudflare adds its MX and SPF records.
-2. **Destination addresses** → add and verify the inbox that should get copies (e.g. a Gmail address).
-3. Apply the migration (`npm run db:migrate:remote`, or let the `main` build do it), then deploy the worker:
-
-   ```bash
-   npm run deploy:email
-   ```
-
-4. **Workers & Pages → manacle-email → Settings → Variables**: `EMAIL_FORWARD_TO` = the verified address.
-5. **Email Routing → Routing rules**: for `booking@manacle.net` (and any others, or the **catch-all**),
-   action **Send to a Worker** → `manacle-email`.
-
-Since `CONTACT_RECIPIENT_EMAIL` is a routed address, contact-form notifications sent by Mailgun come back in
-through this worker too, so they're stored and forwarded like any other mail.
-
-Read what's arrived:
-
-```bash
-npx wrangler d1 execute DB --remote --command "SELECT id, received_at, from_address, subject FROM inbound_emails WHERE status = 'new' ORDER BY received_at DESC"
-```
-
-Try it locally with `npx wrangler dev -c wrangler.email.jsonc`, then post a raw message to
-`http://localhost:8787/cdn-cgi/handler/email?from=a@example.com&to=booking@manacle.net`
-(`curl --data-binary @message.eml`).
+`CONTACT_RECIPIENT_EMAIL` should be one of these routed addresses, so contact-form notifications sent by
+Mailgun arrive through the same rule. To answer from `@manacle.net` rather than the destination inbox, add
+Mailgun's SMTP credentials to that inbox as a "send mail as" identity.
 
 ## Domains
 

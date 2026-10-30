@@ -17,7 +17,6 @@
     "db:seed:remote": "wrangler d1 execute DB --remote --file=./seeds/seed.sql",
     "db:reset:local": "rm -rf .wrangler/state/v3/d1 && npm run db:migrate:local && npm run db:seed:local",
     "deploy": "npm run build && wrangler pages deploy dist --project-name=manacle",
-    "deploy:email": "wrangler deploy -c wrangler.email.jsonc",
     "cf:typegen": "wrangler types"
   },
   "devDependencies": {
@@ -26,8 +25,5 @@
     "typescript": "^5.7.0",
     "vitest": "^3.0.0",
     "wrangler": "^4.0.0"
-  },
-  "dependencies": {
-    "postal-mime": "4.0.5"
   }
 }
