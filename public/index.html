@@ -12,10 +12,8 @@
   <meta property="og:type" content="website">
   <meta name="theme-color" content="#050507">
   <link rel="icon" href="/favicon.ico">
-  <!-- LCP image: start fetching it with the HTML head, ahead of scripts and fonts. -->
-  <link rel="preload" as="image" fetchpriority="high" href="/images/demonstration-of-force.webp"
-    imagesrcset="/images/demonstration-of-force-600.webp 600w, /images/demonstration-of-force-800.webp 800w, /images/demonstration-of-force.webp 1200w"
-    imagesizes="(max-width: 900px) 90vw, 40vw">
+  <!-- The title font only: the h1 is filled by app.js, so the CSS alone would find it late. -->
+  <link rel="preload" href="/fonts/cormorant-garamond-italic-v21.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
 </head>
@@ -31,12 +29,12 @@
           <a href="https://www.discogs.com/artist/6377354-Manacle-2" target="_blank" rel="noopener">Discogs ↗</a>
         </div>
       </details>
-      <a class="brand" href="#/" data-view="music" aria-label="Manacle home"><img src="/images/logo-header-480.webp" alt="Manacle" width="480" height="226"></a>
+      <a class="brand" href="/" data-view="music" aria-label="Manacle home"><img src="/images/logo-header.webp" alt="Manacle" width="480" height="226"></a>
       <div class="top-end">
         <nav class="views" aria-label="Sections">
-          <a href="#/" data-view="music" aria-current="page">Music</a>
-          <a href="#/gallery" data-view="gallery">Gallery</a>
-          <a href="#/shop" data-view="shop">Shop</a>
+          <a href="/" data-view="music" aria-current="page">Music</a>
+          <a href="/gallery" data-view="gallery">Gallery</a>
+          <a href="/shop" data-view="shop">Shop</a>
         </nav>
         <button class="btn primary" type="button" data-open-contact>Contact</button>
       </div>
