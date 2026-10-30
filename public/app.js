@@ -255,6 +255,7 @@ function showView() {
     $(`view-${v}`).hidden = v !== view;
     $(`side-${v}`).hidden = v !== view;
   }
+  renderProductPlayer();
   for (const a of document.querySelectorAll('.views [data-view]')) {
     if (a.dataset.view === view) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
@@ -314,40 +315,87 @@ function renderGallery() {
   showPhoto(0);
 }
 
-// ---------- Shop (display only: no cart or checkout yet) ----------
+// ---------- Shop ----------
+// Bandcamp is the store: every product links to its Bandcamp page (/album/…, /merch/…), where the
+// cart, payment and shipping happen. Music also shows Bandcamp's player as a preview. The list comes
+// from the D1 `products` table; this built-in copy is used until that has rows.
 const SHOP_CATEGORIES = ['All', 'Music', 'Apparel', 'Accessories'];
-const PRODUCTS = [
+let products = [
   { title: 'Demonstration of Force', category: 'Music', format: 'EP', image: '/images/demonstration-of-force.webp',
-    description: 'The 2026 EP. Three tracks of traditional heavy metal.' },
+    description: 'The 2026 EP. Three tracks of traditional heavy metal.',
+    bandcamp_url: `${BANDCAMP}/album/demonstration-of-force`, bandcamp_item: { type: 'album', id: 3896481451 } },
   { title: 'No Fear to Persevere', category: 'Music', format: 'LP', image: '/images/no-fear-to-persevere.webp',
-    description: 'Debut full-length, released 2018 on No Remorse Records.' },
+    description: 'Debut full-length, released 2018 on No Remorse Records.',
+    bandcamp_url: `${BANDCAMP}/album/no-fear-to-persevere-2`, bandcamp_item: { type: 'album', id: 1859837064 } },
+  // Replace with each item's own /merch/<slug> URL once it is listed on Bandcamp.
   { title: 'Logo T-Shirt', category: 'Apparel', format: 'Shirt', image: '/images/logo.webp',
-    description: 'Classic Manacle logo shirt.' },
+    description: 'Classic Manacle logo shirt.', bandcamp_url: `${BANDCAMP}/merch` },
   { title: 'Logo Patch', category: 'Accessories', format: 'Patch', image: '/images/logo.webp',
-    description: 'Woven logo patch for the battle vest.' },
+    description: 'Woven logo patch for the battle vest.', bandcamp_url: `${BANDCAMP}/merch` },
 ];
 let shopCategory = 'All';
+let product = null;
+
+// API rows use the D1 column names.
+const fromRow = (r) => ({
+  title: r.title, category: r.category, format: r.format, description: r.description ?? '',
+  image: r.image_url ?? '/images/logo.webp', bandcamp_url: r.bandcamp_url, price: r.price_label,
+  sold_out: Boolean(r.sold_out),
+  bandcamp_item: r.bandcamp_item_id ? { type: r.bandcamp_item_type, id: r.bandcamp_item_id } : null,
+});
+
+// The preview iframe is only built while the shop is on screen, so other pages never load Bandcamp.
+function renderProductPlayer() {
+  const frame = product && !$('view-shop').hidden ? bandcampPlayer(product, 'slim') : null;
+  $('product-player').hidden = !frame;
+  $('product-player-frame').replaceChildren(...(frame ? [frame] : []));
+}
 
 function showProduct(p) {
+  product = p;
   setCover($('product-image'), p.image);
   $('product-image').alt = p.title;
   $('product-category').textContent = `${p.category} · ${p.format}`;
   $('product-title').textContent = p.title;
   $('product-desc').textContent = p.description;
-  $('product-price').textContent = p.price ?? 'Price TBA';
+  // Bandcamp's price is the one charged; a label here is only a hint.
+  $('product-price').textContent = p.price ?? '';
+  $('product-price').hidden = !p.price;
+  const buy = $('product-buy');
+  buy.href = p.bandcamp_url;
+  buy.textContent = p.sold_out ? 'Sold out · View on Bandcamp ↗' : 'Buy on Bandcamp ↗';
+  buy.classList.toggle('primary', !p.sold_out);
+  buy.setAttribute('aria-label', `${p.sold_out ? 'View' : 'Buy'} ${p.title} on Bandcamp (opens in a new tab)`);
   for (const b of $('shop-products').children) b.setAttribute('aria-current', String(b.product === p));
+  renderProductPlayer();
 }
+
+// Stacked layout: the product list sits below the stage, so bring the picked product into view.
+const stacked = matchMedia('(max-width: 900px), (max-height: 560px)');
 
 function renderShop() {
   $('shop-filters').replaceChildren(...SHOP_CATEGORIES.map((c) =>
     el('button', { type: 'button', textContent: c, ariaPressed: String(c === shopCategory),
       onclick: () => { shopCategory = c; renderShop(); } })));
-  const items = PRODUCTS.filter((p) => shopCategory === 'All' || p.category === shopCategory);
+  const items = products.filter((p) => shopCategory === 'All' || p.category === shopCategory);
   $('shop-products').replaceChildren(...items.map((p) =>
-    el('button', { type: 'button', product: p, onclick: () => showProduct(p) },
-      el('img', { src: thumb(p.image), alt: '', loading: 'lazy' }),
-      el('strong', { textContent: p.title }), el('small', { textContent: `${p.category} · ${p.format}` }))));
-  if (items.length) showProduct(items[0]);
+    el('button', { type: 'button', product: p, onclick: () => {
+      showProduct(p);
+      if (stacked.matches) $('view-shop').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } },
+    el('img', { src: thumb(p.image), alt: '', loading: 'lazy' }),
+    el('strong', { textContent: p.title }),
+    el('small', { textContent: [p.category, p.format, p.price, p.sold_out && 'Sold out'].filter(Boolean).join(' · ') }))));
+  if (items.length) showProduct(items.includes(product) ? product : items[0]);
+}
+
+async function loadProducts() {
+  try {
+    const rows = await getJSON('/api/products');
+    if (rows.length) products = rows.map(fromRow);
+  } catch { return; /* keep built-in list */ }
+  product = null;
+  renderShop();
 }
 
 $('year').textContent = new Date().getFullYear();
@@ -360,3 +408,4 @@ if (legacy) history.replaceState(null, '', `/${legacy[1] ?? ''}`);
 showView();
 loadReleases();
 loadPosts();
+loadProducts();

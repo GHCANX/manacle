@@ -199,6 +199,8 @@ em { font-family: var(--serif); font-size: 1.08em; }
 .products img { grid-row: span 2; width: 48px; height: 48px; object-fit: contain; background: #000; }
 .products strong { font: italic 600 .9rem/1.1 var(--serif); text-transform: uppercase; }
 .products small { color: var(--ash); font-size: .66rem; letter-spacing: .1em; text-transform: uppercase; }
+/* Bandcamp preview + buy: full width of the details column, so the iframe and the button line up. */
+.product-info .player, .product-info .buy { justify-self: stretch; }
 
 /* ---------- Bandcamp fallback embed (releases without hosted audio) ---------- */
 .player { flex: none; }
@@ -368,6 +370,9 @@ input:focus, select:focus, textarea:focus { outline: 1px solid var(--violet); bo
   .cover img { width: 100%; }
   .side .tabpanel, .side .scroll { max-height: 70vh; }
   .grid2 { grid-template-columns: 1fr; }
+  /* Shop: two product columns where there's room, and a full-width, thumb-sized buy button. */
+  .products { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+  .buy { min-height: 48px; }
   :root { --dock-h: 112px; }
   .dock-inner {
     grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto;
