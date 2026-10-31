@@ -8,6 +8,7 @@ import { getReleases } from './routes/releases';
 import { getShows } from './routes/shows';
 import { getPosts } from './routes/posts';
 import { getProducts } from './routes/products';
+import { injectSiteKey } from './turnstile';
 
 // Used when SITE_CANONICAL_URL isn't configured on the deployment.
 const DEFAULT_CANONICAL_URL = 'https://manacle.net';
@@ -77,11 +78,13 @@ export default {
     );
     if (target) return Response.redirect(target, 301);
 
-    const response = await route(request, env, ctx);
+    let response = await route(request, env, ctx);
+    const isHtml = response.headers.get('content-type')?.includes('text/html');
+    if (isHtml && env.TURNSTILE_SITE_KEY) response = injectSiteKey(response, env.TURNSTILE_SITE_KEY);
     const res = new Response(response.body, response);
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.headers.set(k, v);
     // Pages always revalidates HTML so it never references stale hashed assets.
-    if (res.headers.get('content-type')?.includes('text/html')) res.headers.set('cache-control', 'no-cache');
+    if (isHtml) res.headers.set('cache-control', 'no-cache');
     return res;
   },
 } satisfies ExportedHandler<Env>;

@@ -2,12 +2,14 @@ import type { Env } from '../env';
 import { json } from '../http';
 import { type Inquiry, validateInquiry } from '../inquiry';
 import { type MailgunConfig, mailgunConfig, type OutboundMessage, sendMail } from '../mail/mailgun';
+import { verifyTurnstile } from '../turnstile';
 
 // Where inquiry notifications go when CONTACT_RECIPIENT_EMAIL isn't set.
 export const DEFAULT_CONTACT_RECIPIENT = 'manacle@manacle.net';
 
-// POST /api/inquiries  (JSON or form-encoded) -> stores a booking/press inquiry, emails it to the band
-// (CONTACT_RECIPIENT_EMAIL) and sends the sender a confirmation, both through Mailgun
+// POST /api/inquiries  (JSON or form-encoded) -> checks the Turnstile token, stores a booking/press
+// inquiry, emails it to the band (CONTACT_RECIPIENT_EMAIL) and sends the sender a confirmation, both
+// through Mailgun
 export async function postInquiry(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const type = request.headers.get('content-type') ?? '';
   let input: Record<string, unknown>;
@@ -26,6 +28,22 @@ export async function postInquiry(request: Request, env: Env, ctx: ExecutionCont
 
   const result = validateInquiry(input);
   if (!result.ok) return json({ errors: result.errors }, { status: 422 });
+
+  // Checked after validation so a typo doesn't use up the visitor's single-use token.
+  if (env.TURNSTILE_SECRET_KEY) {
+    const captcha = await verifyTurnstile(
+      env.TURNSTILE_SECRET_KEY,
+      input['cf-turnstile-response'],
+      request.headers.get('cf-connecting-ip'),
+    );
+    if (!captcha.ok) {
+      return captcha.reason === 'unavailable'
+        ? json({ error: 'Verification is unavailable right now. Please try again later.' }, { status: 503 })
+        : json({ errors: { captcha: 'Please complete the verification and try again.' } }, { status: 403 });
+    }
+  } else {
+    console.warn('TURNSTILE_SECRET_KEY not set; accepting the inquiry without a captcha check.');
+  }
 
   const inquiry = result.value;
   const { name, email, subject, message } = inquiry;

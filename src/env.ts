@@ -12,5 +12,8 @@ export interface Env {
   MAILGUN_DOMAIN?: string; // sending domain, e.g. mg.manacle.net
   MAILGUN_FROM?: string; // default "MANACLE <noreply@MAILGUN_DOMAIN>"
   MAILGUN_API_BASE?: string; // https://api.eu.mailgun.net for EU-region domains
+  // Contact-form captcha (src/turnstile.ts). Unset secret = submissions aren't checked.
+  TURNSTILE_SITE_KEY?: string; // public, put on the widget in the served HTML
+  TURNSTILE_SECRET_KEY?: string; // secret
 }
 
