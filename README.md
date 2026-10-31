@@ -111,7 +111,8 @@ To point one track somewhere else, set `tracks.audio_url` in D1 (migration `0003
 
 ## Bandcamp embed (fallback)
 
-`public/bandcamp.js` builds Bandcamp's official embed:
+`public/bandcamp.js` builds Bandcamp's official embed (bundled into `app.js` by `npm run build`, so it isn't
+shipped as a separate file):
 
 ```
 https://bandcamp.com/EmbeddedPlayer/album=3896481451/size=small/bgcol=0b0b12/linkcol=e0362c/artwork=none/tracklist=false/transparent=true/
@@ -295,6 +296,11 @@ The worker adds these to every response (`src/headers.ts`): HSTS, `X-Content-Typ
 **Adding a third party** (an analytics script, a YouTube embed, images from a CDN): add its origin to the
 matching directive in `src/headers.ts`, or the browser will block it and log a CSP error in the console.
 
+## Licence
+
+All rights reserved: see [`LICENSE`](LICENSE). The two web fonts in `public/fonts/` are under the SIL Open
+Font License 1.1 and keep that licence.
+
 ## Domains
 
 `manacle.net` is canonical (`SITE_CANONICAL_URL`). Requests to `manacleband.com`, `www.manacleband.com`
@@ -349,11 +355,8 @@ Without them, apply migrations yourself once per new migration:
 npx wrangler d1 migrations apply DB --remote
 ```
 
-(Optional) seed production once:
-
-```bash
-npx wrangler d1 execute DB --remote --file=./seeds/seed.sql
-```
+Don't run `seeds/seed.sql` against production: it wipes the catalogue tables and loads **sample shows**
+for local development. To load the shop catalogue, use the products-only command in the Shop section.
 
 **Custom domains**: add `manacle.net`, `www.manacle.net`, `manacleband.com`, `www.manacleband.com`.
 The worker does the 301s to `https://manacle.net`.
