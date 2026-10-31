@@ -1,4 +1,5 @@
--- Seed data. Releases/tracks are the real catalog (Bandcamp); shows are sample dates.
+-- Seed data. Releases/tracks are the real catalog (Bandcamp); shows are sample dates for local dev only:
+-- don't load them into production (the README's production command loads products only).
 -- Local/dev seed data. Idempotent: wipes and re-inserts catalog + shows (inquiries untouched).
 -- Run: npm run db:seed:local   (wrangler d1 execute DB --local --file=./seeds/seed.sql)
 
@@ -7,11 +8,11 @@ DELETE FROM releases;
 DELETE FROM shows;
 
 INSERT INTO shows (date, venue, city, country, ticket_url, rsvp_url, status) VALUES
-  ('2026-11-14', 'Hard Luck Bar',         'Toronto, ON',       'Canada',         'https://ticketweb.ca',               'https://facebook.com/events/12345678',      'upcoming'),
-  ('2026-11-28', 'Reggies Rock Club',     'Chicago, IL',       'USA',            'https://reggieslive.com',            'https://facebook.com/events/12345679',      'upcoming'),
-  ('2026-12-05', 'Saint Vitus Bar',       'Brooklyn, NY',      'USA',            'https://dice.fm',                    'https://facebook.com/events/12345680',      'selling_fast'),
-  ('2027-04-18', 'Keep It True Festival', 'Lauda-Königshofen', 'Germany',        'https://keep-it-true.de',            'https://facebook.com/events/keepittrue2027', 'confirmed'),
-  ('2027-05-02', 'The Underworld',        'London',            'United Kingdom', 'https://theunderworldcamden.co.uk', NULL,                                         'upcoming');
+  ('2026-11-14', 'Hard Luck Bar',         'Toronto, ON',       'Canada',         'https://ticketweb.ca',              NULL, 'upcoming'),
+  ('2026-11-28', 'Reggies Rock Club',     'Chicago, IL',       'USA',            'https://reggieslive.com',           NULL, 'upcoming'),
+  ('2026-12-05', 'Saint Vitus Bar',       'Brooklyn, NY',      'USA',            'https://dice.fm',                   NULL, 'selling_fast'),
+  ('2027-04-18', 'Keep It True Festival', 'Lauda-Königshofen', 'Germany',        'https://keep-it-true.de',           NULL, 'confirmed'),
+  ('2027-05-02', 'The Underworld',        'London',            'United Kingdom', 'https://theunderworldcamden.co.uk', NULL, 'upcoming');
 
 INSERT INTO releases (id, title, release_year, cover_art_url, bandcamp_url, spotify_url, bandcamp_item_type, bandcamp_item_id) VALUES
   (1, 'Demonstration of Force', 2026, '/images/demonstration-of-force.webp', 'https://manacleheavymetal.bandcamp.com/album/demonstration-of-force', NULL, 'album', 3896481451),

@@ -1,6 +1,7 @@
 {
   "name": "manacle",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -14,7 +15,6 @@
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
     "db:seed:local": "wrangler d1 execute DB --local --file=./seeds/seed.sql",
-    "db:seed:remote": "wrangler d1 execute DB --remote --file=./seeds/seed.sql",
     "db:reset:local": "rm -rf .wrangler/state/v3/d1 && npm run db:migrate:local && npm run db:seed:local",
     "deploy": "npm run build && wrangler pages deploy dist --project-name=manacle",
     "cf:typegen": "wrangler types"
