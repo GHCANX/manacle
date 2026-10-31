@@ -13,6 +13,7 @@ describe('parseRange', () => {
     expect(parseRange('bytes=-', 1000)).toBeNull();
     expect(parseRange('items=0-1', 1000)).toBeNull();
     expect(parseRange('bytes=2000-', 1000)).toBeNull();
+    expect(parseRange('bytes=-0', 1000)).toBeNull();
   });
 });
 
