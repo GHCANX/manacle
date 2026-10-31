@@ -1,3 +1,4 @@
+import { alertAdmin } from './alerts';
 import { canonicalRedirect } from './canonical';
 import type { Env } from './env';
 import { SECURITY_HEADERS } from './headers';
@@ -22,13 +23,13 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   if (pathname.startsWith('/api/')) {
     try {
       if (pathname === '/api/shows' && method === 'GET') return await getShows(request, env);
-      if (pathname === '/api/posts' && method === 'GET') return await getPosts(env);
+      if (pathname === '/api/posts' && method === 'GET') return await getPosts(env, ctx);
       if (pathname === '/api/releases' && method === 'GET') return await getReleases(env);
-      if (pathname === '/api/products' && method === 'GET') return await getProducts(env);
+      if (pathname === '/api/products' && method === 'GET') return await getProducts(env, ctx);
       if (pathname === '/api/audio' && method === 'GET') return await getAudioIndex(request, env, ctx);
       if (pathname === '/api/inquiries' && method === 'POST') return await postInquiry(request, env, ctx);
     } catch (err) {
-      console.error(err);
+      alertAdmin(env, ctx, 'api-error', `${method} ${pathname} failed`, err);
       return json({ error: 'Service unavailable' }, { status: 503 });
     }
     return json({ error: 'Not found' }, { status: 404 });
@@ -71,7 +72,16 @@ export default {
     );
     if (target) return Response.redirect(target, 301);
 
-    let response = await route(request, env, ctx);
+    let response: Response;
+    try {
+      response = await route(request, env, ctx);
+    } catch (err) {
+      alertAdmin(env, ctx, 'worker-error', `${request.method} ${new URL(request.url).pathname} crashed`, err);
+      response = new Response('Something went wrong. Please try again later.', {
+        status: 500,
+        headers: { 'content-type': 'text/plain; charset=utf-8' },
+      });
+    }
     const isHtml = response.headers.get('content-type')?.includes('text/html');
     if (isHtml && env.TURNSTILE_SITE_KEY) response = injectSiteKey(response, env.TURNSTILE_SITE_KEY);
     const res = new Response(response.body, response);

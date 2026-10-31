@@ -114,7 +114,7 @@ describe('sendInquiryEmails', () => {
         delivered.push(to);
         return Response.json({ id: '<1@mg>' });
       }),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(true);
     expect(delivered).toEqual(['manacle@manacle.net']);
     expect(error).toHaveBeenCalledOnce();
     error.mockRestore();
