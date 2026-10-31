@@ -7,7 +7,8 @@ Serverless site for the heavy metal band **MANACLE** (Toronto), running entirely
 - **Mailgun** — outbound email (contact-form notifications)
 - **Cloudflare Email Routing** — inbound email, forwarded to real inboxes (dashboard config only)
 - **Cloudflare Pages Git integration** — builds and deploys on push to `main`
-- **GitHub Actions** — checks only (typecheck, tests, build, migration dry-run). No Cloudflare secrets in GitHub.
+- **GitHub Actions** — checks only (`npm audit`, typecheck, tests, build, migration dry-run). No Cloudflare secrets in GitHub.
+- **Dependabot** — weekly dependency PRs (`.github/dependabot.yml`): minor/patch grouped, majors one per PR, security fixes immediately
 
 No Docker. Everything runs on Node.js 22+ and Wrangler.
 
