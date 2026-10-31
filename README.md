@@ -20,6 +20,7 @@ src/
   routes/releases.ts    GET  /api/releases   (with tracklists)
   routes/inquiries.ts   POST /api/inquiries  (JSON or form; honeypot field "website"), emails the band
   mail/mailgun.ts       outbound email via the Mailgun HTTP API
+  alerts.ts             admin alert emails (errors, misconfiguration, lost notifications)
   canonical.ts          redirect logic
   inquiry.ts            validation
   env.ts                binding / variable types
@@ -222,6 +223,29 @@ Setup:
 Locally, `.dev.vars.example` ships Cloudflare's always-pass test keys; the worker accepts their results on
 `localhost` only.
 
+### Admin alerts
+
+Problems an admin should fix are logged and **emailed through Mailgun** to `ADMIN_ALERT_EMAIL`
+(default: `CONTACT_RECIPIENT_EMAIL`), from `src/alerts.ts`:
+
+| Alert | When | What the visitor sees |
+|---|---|---|
+| `worker-error` | an uncaught exception anywhere | a plain 500 page |
+| `api-error` | an `/api/` route throws (D1, R2 …) | 503 JSON |
+| `turnstile-no-secret` | `TURNSTILE_SECRET_KEY` isn't set, so the contact form is closed | 503 |
+| `turnstile-unavailable` | siteverify down, a bad secret, or a test secret in production | 503 |
+| `inquiry-notification-failed` | Mailgun refused the band's copy of an inquiry. The alert quotes the whole inquiry (it's also in D1) | 201, as normal |
+| `migration-missing` | `posts` / `products` table missing: a D1 migration wasn't applied | the built-in fallback |
+
+Each alert emails **at most once an hour per Cloudflare data centre** (a marker in the edge cache), so an
+outage sends one email, not one per request. Every occurrence is still in the logs: **Workers & Pages →
+manacle → Logs**. Alerts need Mailgun configured; if Mailgun itself is down or its key is revoked, the alert
+can't be sent either, and the logs are the only record.
+
+**Failed deploys** can't be caught by the site's code (it never runs), so a Cloudflare notification covers them:
+**Notifications → "manacle.net: production deployment failed"** (Pages Alerts, project `manacle`, Production,
+Deployment failed), emailed to the account owner. A failed deploy leaves the previous deployment live.
+
 ### Inbound — Cloudflare Email Routing
 
 Receiving needs no code: **Cloudflare Email Routing** accepts mail for `@manacle.net` and forwards it to
@@ -276,6 +300,7 @@ only used for local dev and migrations. Bindings and variables live on the Pages
 |---|---|
 | `SITE_CANONICAL_URL` | `https://manacle.net` |
 | `CONTACT_RECIPIENT_EMAIL` | optional, default `manacle@manacle.net` |
+| `ADMIN_ALERT_EMAIL` | optional, where admin alerts go; default `CONTACT_RECIPIENT_EMAIL` |
 | `MAILGUN_API_KEY` | **Secret.** Mailgun sending API key |
 | `MAILGUN_DOMAIN` | Mailgun sending domain, e.g. `mg.manacle.net` |
 | `MAILGUN_FROM` | optional, default `MANACLE <noreply@MAILGUN_DOMAIN>` |

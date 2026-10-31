@@ -104,7 +104,8 @@ describe('postInquiry', () => {
     expect(res.status).toBe(201);
     expect(run).toHaveBeenCalledOnce();
     await expect(Promise.all(pending)).resolves.toBeDefined();
-    expect(error).toHaveBeenCalledTimes(2);
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('Mailgun notification 500'));
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('Mailgun confirmation 500'));
     error.mockRestore();
   });
 
