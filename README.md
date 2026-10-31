@@ -7,7 +7,8 @@ Serverless site for the heavy metal band **MANACLE** (Toronto), running entirely
 - **Mailgun** — outbound email (contact-form notifications)
 - **Cloudflare Email Routing** — inbound email, forwarded to real inboxes (dashboard config only)
 - **Cloudflare Pages Git integration** — builds and deploys on push to `main`
-- **GitHub Actions** — checks only (typecheck, tests, build, migration dry-run). No Cloudflare secrets in GitHub.
+- **GitHub Actions** — checks only (`npm audit`, typecheck, tests, build, migration dry-run). No Cloudflare secrets in GitHub.
+- **Dependabot** — weekly dependency PRs (`.github/dependabot.yml`): minor/patch grouped, majors one per PR, security fixes immediately
 
 No Docker. Everything runs on Node.js 22+ and Wrangler.
 
@@ -15,17 +16,18 @@ No Docker. Everything runs on Node.js 22+ and Wrangler.
 src/
   index.ts              router: 301 alias → canonical domain, security headers, API, audio, static assets
   client/player.ts      audio engine + floating dock (bundled to dist/player.js)
-  routes/audio.ts       GET /audio/<key> from R2, with Range support
+  routes/audio.ts       GET /audio/<key> from R2 (player only, Range support); GET /api/audio (edge-cached)
   routes/shows.ts       GET  /api/shows[?all=1]
   routes/releases.ts    GET  /api/releases   (with tracklists)
   routes/inquiries.ts   POST /api/inquiries  (JSON or form; honeypot field "website"), emails the band
   mail/mailgun.ts       outbound email via the Mailgun HTTP API
   canonical.ts          redirect logic
+  headers.ts            security headers, including the Content-Security-Policy
   inquiry.ts            validation
   env.ts                binding / variable types
 migrations/             D1 SQL migrations
 seeds/seed.sql          sample data
-public/                 static site (index.html, app.js, styles.css, EPK)
+public/                 static site (index.html, app.js, styles.css)
 test/                   vitest unit tests
 wrangler.jsonc          Worker config, D1 binding, assets, nodejs_compat
 ```
@@ -92,8 +94,17 @@ and upload `01.mp3`, `02.mp3`, ….
 npx wrangler r2 object put <bucket>/demonstration-of-force/01.mp3 --file=./01.mp3 --content-type=audio/mpeg --remote
 ```
 
-New uploads show up on the site within about a minute (`/api/audio` is cached for 60s). A track becomes playable
-as soon as its file exists. A release with no uploaded files keeps the Bandcamp embed.
+New uploads show up on the site within about a minute (`/api/audio` is kept in Cloudflare's edge cache for 60s,
+so the bucket is listed at most once a minute per data centre). A track becomes playable as soon as its file exists.
+A release with no uploaded files keeps the Bandcamp embed.
+
+**Player-only access.** `/audio/<key>` answers only the site's own player: an `<audio>` request from a
+manacle.net page (`Sec-Fetch-Dest: audio`, `Sec-Fetch-Site: same-origin`; older browsers fall back to a
+same-origin `Referer`, and iOS's media stack is allowed). Opening the URL directly, `curl`, a download manager
+or another site embedding the file gets a **403**. Responses are `Cache-Control: private`, so no shared cache
+hands the file out. This stops casual downloads and hotlinking. It isn't DRM: headers can be forged, and
+anything a browser can play it can save. Keep lossless masters out of the bucket (a 192 kbps MP3 is plenty).
+A malformed `/audio/` URL is a 404.
 
 To point one track somewhere else, set `tracks.audio_url` in D1 (migration `0003`). It overrides the path match.
 
@@ -197,19 +208,31 @@ Setup:
 The contact form uses [Turnstile](https://developers.cloudflare.com/turnstile/), Cloudflare's captcha
 (usually invisible, sometimes a single checkbox). The widget loads only when the contact dialog opens, and the
 worker checks its single-use token with Turnstile's `siteverify` before storing or emailing anything
-(`src/turnstile.ts`). A failed check gets a 403 and nothing is saved or sent. If `siteverify` can't be reached,
-the visitor gets a 503 asking them to try again later. The honeypot field stays as a second filter.
+(`src/turnstile.ts`). The token must also have been issued **on the host the form was posted to** and for the
+widget's `contact` action, so a token from another site or widget is refused.
+
+| Situation | Response | Stored / emailed |
+|---|---|---|
+| Valid token | 201 | yes |
+| Missing, failed, wrong-host or wrong-action token | 403 | no |
+| `siteverify` unreachable, or a bad secret | 503, "try again later" | no |
+| `TURNSTILE_SECRET_KEY` not set | 503 (fails closed) | no |
+| Cloudflare test secret on a non-localhost host | 503 (treated as misconfigured) | no |
+
+The honeypot field stays as a second filter. In the browser, the **Dispatch** button is disabled while a
+request is in flight and won't send until the widget has produced a token, so a double click can't burn the
+single-use token.
 
 Setup:
 
-1. **Cloudflare dashboard → Turnstile → Add widget**: hostnames `manacle.net` (add `manacle.pages.dev` for
-   previews), mode **Managed**.
+1. **Cloudflare dashboard → Turnstile → Add widget**: hostname `manacle.net` (add `manacle.pages.dev` if
+   the form should work there too), mode **Managed**.
 2. Set `TURNSTILE_SITE_KEY` (plain variable) and `TURNSTILE_SECRET_KEY` (**Secret**) on the Pages project.
-   The worker adds the site key to the page, so it isn't in the code.
+   The worker adds the site key to the page, so it isn't in the code. **Both are required**: without the
+   secret the form is closed.
 
-With no `TURNSTILE_SECRET_KEY` the check is skipped and a warning is logged. With no `TURNSTILE_SITE_KEY` the
-widget isn't shown, so set both or neither. Locally, Cloudflare's always-pass test keys in
-`.dev.vars.example` work.
+Locally, `.dev.vars.example` ships Cloudflare's always-pass test keys; the worker accepts their results on
+`localhost` only.
 
 ### Inbound — Cloudflare Email Routing
 
@@ -231,6 +254,23 @@ real inboxes. Nothing is stored by the site.
 `CONTACT_RECIPIENT_EMAIL` should be one of these routed addresses, so contact-form notifications sent by
 Mailgun arrive through the same rule. To answer from `@manacle.net` rather than the destination inbox, add
 Mailgun's SMTP credentials to that inbox as a "send mail as" identity.
+
+## Security headers
+
+The worker adds these to every response (`src/headers.ts`): HSTS, `X-Content-Type-Options`,
+`Referrer-Policy`, `X-Frame-Options: DENY`, `Permissions-Policy` and a **Content-Security-Policy**:
+
+| Directive | Allows | Why |
+|---|---|---|
+| `script-src` | `'self'`, `https://challenges.cloudflare.com` | `app.js`, Turnstile |
+| `style-src` | `'self'`, `'unsafe-inline'` | the build inlines `styles.css` into `index.html` |
+| `frame-src` | `https://challenges.cloudflare.com`, `https://bandcamp.com` | Turnstile widget, Bandcamp player |
+| `media-src` | `'self'`, `https:` | `/audio/…`, or a `tracks.audio_url` on another https host |
+| `img-src` / `font-src` / `connect-src` | `'self'` (+ `data:` images) | everything else is first-party |
+| `frame-ancestors` / `object-src` | `'none'` | no framing of the site, no plugins |
+
+**Adding a third party** (an analytics script, a YouTube embed, images from a CDN): add its origin to the
+matching directive in `src/headers.ts`, or the browser will block it and log a CSP error in the console.
 
 ## Licence
 
@@ -275,7 +315,7 @@ only used for local dev and migrations. Bindings and variables live on the Pages
 | `MAILGUN_FROM` | optional, default `MANACLE <noreply@MAILGUN_DOMAIN>` |
 | `MAILGUN_API_BASE` | optional, `https://api.eu.mailgun.net` for an EU-region domain |
 | `TURNSTILE_SITE_KEY` | Turnstile widget site key (public) |
-| `TURNSTILE_SECRET_KEY` | **Secret.** Turnstile secret key; unset = captcha not checked |
+| `TURNSTILE_SECRET_KEY` | **Secret.** Turnstile secret key. Required: unset = the contact form answers 503 |
 
 **Build variables** (optional, enables automatic D1 migrations on `main` builds)
 
