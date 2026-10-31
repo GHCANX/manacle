@@ -21,6 +21,7 @@ src/
   routes/inquiries.ts   POST /api/inquiries  (JSON or form; honeypot field "website"), emails the band
   mail/mailgun.ts       outbound email via the Mailgun HTTP API
   canonical.ts          redirect logic
+  headers.ts            security headers, including the Content-Security-Policy
   inquiry.ts            validation
   env.ts                binding / variable types
 migrations/             D1 SQL migrations
@@ -251,6 +252,23 @@ real inboxes. Nothing is stored by the site.
 `CONTACT_RECIPIENT_EMAIL` should be one of these routed addresses, so contact-form notifications sent by
 Mailgun arrive through the same rule. To answer from `@manacle.net` rather than the destination inbox, add
 Mailgun's SMTP credentials to that inbox as a "send mail as" identity.
+
+## Security headers
+
+The worker adds these to every response (`src/headers.ts`): HSTS, `X-Content-Type-Options`,
+`Referrer-Policy`, `X-Frame-Options: DENY`, `Permissions-Policy` and a **Content-Security-Policy**:
+
+| Directive | Allows | Why |
+|---|---|---|
+| `script-src` | `'self'`, `https://challenges.cloudflare.com` | `app.js`, Turnstile |
+| `style-src` | `'self'`, `'unsafe-inline'` | the build inlines `styles.css` into `index.html` |
+| `frame-src` | `https://challenges.cloudflare.com`, `https://bandcamp.com` | Turnstile widget, Bandcamp player |
+| `media-src` | `'self'`, `https:` | `/audio/…`, or a `tracks.audio_url` on another https host |
+| `img-src` / `font-src` / `connect-src` | `'self'` (+ `data:` images) | everything else is first-party |
+| `frame-ancestors` / `object-src` | `'none'` | no framing of the site, no plugins |
+
+**Adding a third party** (an analytics script, a YouTube embed, images from a CDN): add its origin to the
+matching directive in `src/headers.ts`, or the browser will block it and log a CSP error in the console.
 
 ## Domains
 
