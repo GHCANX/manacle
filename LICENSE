@@ -1,0 +1,15 @@
+Copyright (c) 2026 Manacle. All rights reserved.
+
+This repository, including its source code, design, text, music, recordings, cover art, logos and
+photographs, is the property of Manacle. No licence is granted to copy, modify, distribute, publicly
+perform or otherwise use any part of it, in whole or in part, without prior written permission from
+Manacle. Contact: manacle@manacle.net.
+
+Third-party components keep their own licences and are not covered by the notice above:
+
+- public/fonts/inter-v20.woff2 (Inter, by Rasmus Andersson) and
+  public/fonts/cormorant-garamond-italic-v21.woff2 (Cormorant Garamond, by Christian Thalmann) are
+  licensed under the SIL Open Font License, Version 1.1: https://openfontlicense.org
+- Dependencies installed from npm (package.json) are licensed under their own terms.
+- "Bandcamp" and the Bandcamp embedded player belong to Bandcamp; "Cloudflare" and Turnstile belong to
+  Cloudflare, Inc.

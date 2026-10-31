@@ -53,6 +53,9 @@ await build({
   }],
 });
 
+// app.js's own imports are now inside it; don't also ship them as separate files.
+rmSync('dist/bandcamp.js');
+
 let html = readFileSync('dist/index.html', 'utf8');
 html = html.replaceAll('"/app.js"', `"/app.js?v=${hash('dist/app.js')}"`);
 // Image URLs in src="…" and srcset candidates ("<url> 600w"); og:image keeps its plain URL.
