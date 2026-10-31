@@ -2,7 +2,7 @@ import { canonicalRedirect } from './canonical';
 import type { Env } from './env';
 import { json } from './http';
 import { pageFor, rewritePage, trailingSlashRedirect } from './pages';
-import { getAudio, getAudioIndex } from './routes/audio';
+import { audioKey, getAudio, getAudioIndex } from './routes/audio';
 import { postInquiry } from './routes/inquiries';
 import { getReleases } from './routes/releases';
 import { getShows } from './routes/shows';
@@ -32,7 +32,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
       if (pathname === '/api/posts' && method === 'GET') return await getPosts(env);
       if (pathname === '/api/releases' && method === 'GET') return await getReleases(env);
       if (pathname === '/api/products' && method === 'GET') return await getProducts(env);
-      if (pathname === '/api/audio' && method === 'GET') return await getAudioIndex(env);
+      if (pathname === '/api/audio' && method === 'GET') return await getAudioIndex(request, env, ctx);
       if (pathname === '/api/inquiries' && method === 'POST') return await postInquiry(request, env, ctx);
     } catch (err) {
       console.error(err);
@@ -42,7 +42,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   }
 
   if (pathname.startsWith('/audio/') && (method === 'GET' || method === 'HEAD')) {
-    return getAudio(request, env, decodeURIComponent(pathname.slice('/audio/'.length)));
+    return getAudio(request, env, audioKey(pathname));
   }
 
   const slashless = trailingSlashRedirect(pathname);
