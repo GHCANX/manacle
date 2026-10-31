@@ -71,30 +71,37 @@ button { font: inherit; color: inherit; }
 em { font-family: var(--serif); font-size: 1.08em; }
 
 /* ---------- Header ----------
-   Three columns with equal outer tracks, so the logo sits at the true centre. */
+   Three columns with equal outer tracks, so the logo sits at the true centre.
+   Desktop: Contact far left, sections + External on the right. Mobile layout is in the media query below. */
 .top {
+  position: relative;
   display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center;
   gap: clamp(12px, 2vw, 28px); padding: 0 4px 6px; border-bottom: 1px solid var(--line);
 }
-.brand { justify-self: center; }
+.contact-cta { grid-column: 1; grid-row: 1; justify-self: start; gap: 8px; }
+.contact-cta svg { display: none; flex: none; }
+.brand { grid-column: 2; grid-row: 1; justify-self: center; }
 /* max-height + auto size: when the column is too narrow the logo shrinks in both directions instead of squashing. */
 .brand { min-width: 0; }
 .brand img { width: auto; height: auto; max-width: 100%; max-height: clamp(56px, 9.5vh, 100px); mix-blend-mode: screen; }
-.views, .top-end { display: flex; align-items: center; gap: 4px; }
-.top-end { justify-self: end; }
+.nav-panel { grid-column: 3; grid-row: 1; justify-self: end; }
+.views, .nav-panel { display: flex; align-items: center; gap: 4px; }
+/* Every header control is at least 44×44 for touch. */
 .views a, .menu summary, .menu-list a {
+  display: flex; align-items: center; min-height: 44px;
   text-decoration: none; font-size: .72rem; font-weight: 500; letter-spacing: .16em; text-transform: uppercase;
   padding: 10px 12px; border: 1px solid transparent; color: var(--ash); cursor: pointer;
 }
 .views a:hover, .views a:focus-visible, .menu summary:hover, .menu summary:focus-visible, .menu[open] summary { color: var(--bone); border-color: var(--line-2); }
 .views a[aria-current="page"] { color: var(--bone); border-bottom-color: var(--ember); }
-.menu { position: relative; justify-self: start; }
+.nav-toggle { display: none; }
+.menu { position: relative; }
 .menu summary { list-style: none; display: flex; align-items: center; gap: 8px; }
 .menu summary::-webkit-details-marker { display: none; }
 .menu summary::after { content: ""; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
 .menu[open] summary::after { transform: translateY(1px) rotate(-135deg); }
 .menu-list {
-  position: absolute; z-index: 60; top: calc(100% + 6px); left: 0; min-width: 210px; display: grid; padding: 6px;
+  position: absolute; z-index: 60; top: calc(100% + 6px); right: 0; min-width: 210px; display: grid; padding: 6px;
   background: var(--panel); border: 1px solid var(--line-2); box-shadow: 0 18px 40px rgb(0 0 0 / .6);
 }
 .menu-list a { display: block; }
@@ -365,9 +372,40 @@ input:focus, select:focus, textarea:focus { outline: 1px solid var(--violet); bo
     grid-template-columns: minmax(0, 1fr); grid-template-rows: none;
     grid-template-areas: "top" "stage" "side" "bar";
   }
-  .top { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .top-end { display: contents; }
-  .views { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; }
+  /* Header: menu toggle top-left, logo centred, compact Contact top-right. */
+  .top { grid-template-columns: minmax(44px, 1fr) minmax(0, auto) minmax(44px, 1fr); gap: 12px; }
+  .nav-toggle {
+    grid-column: 1; grid-row: 1; justify-self: start;
+    display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+    background: transparent; border: 1px solid var(--line-2); color: var(--bone); cursor: pointer;
+  }
+  .nav-toggle:hover, .nav-toggle:focus-visible, .nav-toggle[aria-expanded="true"] { border-color: var(--bone); }
+  /* Three bars from one span; they fold into an X while the menu is open. */
+  .nav-toggle span, .nav-toggle span::before, .nav-toggle span::after {
+    display: block; width: 18px; height: 1.5px; background: currentColor; transition: transform .2s, background .2s;
+  }
+  .nav-toggle span { position: relative; }
+  .nav-toggle span::before, .nav-toggle span::after { content: ""; position: absolute; left: 0; }
+  .nav-toggle span::before { top: -6px; }
+  .nav-toggle span::after { top: 6px; }
+  .nav-toggle[aria-expanded="true"] span { background: transparent; }
+  .nav-toggle[aria-expanded="true"] span::before { transform: translateY(6px) rotate(45deg); }
+  .nav-toggle[aria-expanded="true"] span::after { transform: translateY(-6px) rotate(-45deg); }
+  .contact-cta { grid-column: 3; justify-self: end; padding: 0 14px; }
+  .contact-cta svg { display: block; }
+  /* Dropdown pinned under the toggle, holding the sections and the External links.
+     grid-area: auto so it positions against the whole header, not the desktop's third column. */
+  .nav-panel {
+    grid-area: auto; display: none; position: absolute; z-index: 60; top: 100%; left: 0;
+    width: min(280px, 100%); padding: 6px; flex-direction: column; align-items: stretch; gap: 2px;
+    background: var(--panel); border: 1px solid var(--line-2); box-shadow: 0 18px 40px rgb(0 0 0 / .6);
+  }
+  .nav-toggle[aria-expanded="true"] ~ .nav-panel { display: flex; }
+  .views { flex-direction: column; align-items: stretch; gap: 2px; }
+  .views a[aria-current="page"] { border-color: transparent; border-left-color: var(--ember); }
+  .nav-panel .menu { border-top: 1px solid var(--line); padding-top: 2px; }
+  .nav-panel .menu summary { justify-content: space-between; }
+  .nav-panel .menu-list { position: static; min-width: 0; padding: 0 0 0 12px; background: none; border: 0; box-shadow: none; }
   .stage { grid-template-columns: minmax(0, 1fr); }
   .cover img { width: 100%; }
   .side .tabpanel, .side .scroll { max-height: 70vh; }
@@ -383,4 +421,10 @@ input:focus, select:focus, textarea:focus { outline: 1px solid var(--violet); bo
   .dock-art { width: 40px; height: 40px; }
   .dock-scrub { grid-column: 1 / -1; grid-row: 2; }
   .dock-volume { display: none; }
+}
+
+/* Narrow phones: Contact shrinks to a 44×44 icon so it never crowds the logo; the label stays for screen readers. */
+@media (max-width: 480px) {
+  .contact-cta { width: 44px; padding: 0; }
+  .contact-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
