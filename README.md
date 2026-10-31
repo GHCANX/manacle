@@ -25,7 +25,7 @@ src/
   env.ts                binding / variable types
 migrations/             D1 SQL migrations
 seeds/seed.sql          sample data
-public/                 static site (index.html, app.js, styles.css, EPK)
+public/                 static site (index.html, app.js, styles.css)
 test/                   vitest unit tests
 wrangler.jsonc          Worker config, D1 binding, assets, nodejs_compat
 ```
