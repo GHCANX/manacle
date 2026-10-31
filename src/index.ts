@@ -1,6 +1,7 @@
 import { alertAdmin } from './alerts';
 import { canonicalRedirect } from './canonical';
 import type { Env } from './env';
+import { SECURITY_HEADERS } from './headers';
 import { json } from './http';
 import { pageFor, rewritePage, trailingSlashRedirect } from './pages';
 import { audioKey, getAudio, getAudioIndex } from './routes/audio';
@@ -13,14 +14,6 @@ import { injectSiteKey } from './turnstile';
 
 // Used when SITE_CANONICAL_URL isn't configured on the deployment.
 const DEFAULT_CANONICAL_URL = 'https://manacle.net';
-
-const SECURITY_HEADERS: Record<string, string> = {
-  'strict-transport-security': 'max-age=31536000; includeSubDomains; preload',
-  'x-content-type-options': 'nosniff',
-  'referrer-policy': 'strict-origin-when-cross-origin',
-  'x-frame-options': 'DENY',
-  'permissions-policy': 'camera=(), microphone=(), geolocation=()',
-};
 
 async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
