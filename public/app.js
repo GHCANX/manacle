@@ -222,14 +222,24 @@ for (const b of document.querySelectorAll('[data-open-contact]')) b.addEventList
 $('close-contact').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
 
+const submit = form.querySelector('[type="submit"]');
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
+  // One request at a time: a second click would send the same single-use token and be refused.
+  if (submit.disabled) return;
+  // Don't send before the widget has a token; the worker would only refuse it.
+  if (captcha.dataset.sitekey && !(captchaWidget && window.turnstile.getResponse(captchaWidget))) {
+    status.textContent = 'Please complete the verification first.';
+    return;
+  }
+  submit.disabled = true;
   status.textContent = 'Sending…';
   const res = await fetch('/api/inquiries', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(Object.fromEntries(new FormData(form))),
   }).catch(() => null);
+  submit.disabled = false;
   // Tokens are single-use, so get a fresh one for any further attempt.
   if (captchaWidget) window.turnstile.reset(captchaWidget);
   if (res?.ok) {
