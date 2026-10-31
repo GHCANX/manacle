@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildMailgunRequest, mailgunConfig, sendMail } from '../src/mail/mailgun';
-import { inquiryNotification } from '../src/routes/inquiries';
+import { inquiryConfirmation, inquiryNotification, sendInquiryEmails } from '../src/routes/inquiries';
 
 const config = { apiKey: 'key-123', domain: 'mg.manacle.net', from: 'MANACLE <noreply@mg.manacle.net>' };
 
@@ -67,7 +67,63 @@ describe('inquiryNotification', () => {
     expect(n.to).toBe('booking@manacle.net');
     expect(n.subject).toBe('[Booking] New inquiry from Smith, "Promo"');
     expect(n.replyTo).toBe('"Smith, Promo" <p@venue.com>');
+    expect(n.text).toContain('Name: Smith, "Promo"');
+    expect(n.text).toContain('Email: p@venue.com');
+    expect(n.text).toContain('Subject: Booking');
     expect(n.text).toContain('Want you for a festival slot.');
     expect(n.tags).toEqual(['inquiry', 'booking']);
+  });
+});
+
+const inquiry = { name: 'Sam', email: 'sam@fan.com', subject: 'merch', message: 'Do you ship shirts abroad?\nThanks!' } as const;
+
+describe('inquiryConfirmation', () => {
+  it('thanks the sender, quotes their message and replies to the band', () => {
+    const c = inquiryConfirmation(inquiry, 'manacle@manacle.net');
+    expect(c.to).toBe('sam@fan.com');
+    expect(c.subject).toBe('Confirmation: We received your message');
+    expect(c.replyTo).toBe('manacle@manacle.net');
+    expect(c.text).toContain('Hi Sam,');
+    expect(c.text).toContain('Subject: Merch');
+    expect(c.text).toContain('> Do you ship shirts abroad?\n> Thanks!');
+    expect(c.text).toContain('as soon as possible');
+  });
+});
+
+describe('sendInquiryEmails', () => {
+  async function recipientsOf(req: Request) {
+    return (await req.formData()).getAll('to');
+  }
+
+  it('sends the band notification and the sender confirmation', async () => {
+    const sent: unknown[] = [];
+    await sendInquiryEmails(config, inquiry, 'manacle@manacle.net', async (req) => {
+      sent.push(...(await recipientsOf(req)));
+      return Response.json({ id: '<1@mg>' });
+    });
+    expect(sent.sort()).toEqual(['manacle@manacle.net', 'sam@fan.com']);
+  });
+
+  it('still sends the notification when the confirmation fails', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const delivered: unknown[] = [];
+    await expect(
+      sendInquiryEmails(config, inquiry, 'manacle@manacle.net', async (req) => {
+        const [to] = await recipientsOf(req);
+        if (to === 'sam@fan.com') throw new Error('network down');
+        delivered.push(to);
+        return Response.json({ id: '<1@mg>' });
+      }),
+    ).resolves.toBeUndefined();
+    expect(delivered).toEqual(['manacle@manacle.net']);
+    expect(error).toHaveBeenCalledOnce();
+    error.mockRestore();
+  });
+
+  it('logs API errors without throwing', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await sendInquiryEmails(config, inquiry, 'manacle@manacle.net', async () => new Response('Bad', { status: 400 }));
+    expect(error).toHaveBeenCalledTimes(2);
+    error.mockRestore();
   });
 });

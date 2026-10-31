@@ -6,7 +6,7 @@ export interface Env {
   // Optional R2 bucket holding track audio, served at /audio/<key>.
   AUDIO?: R2Bucket;
   SITE_CANONICAL_URL: string;
-  CONTACT_RECIPIENT_EMAIL: string;
+  CONTACT_RECIPIENT_EMAIL?: string; // default manacle@manacle.net
   // Outbound email via Mailgun (src/mail/mailgun.ts). Unset key or domain = no email is sent.
   MAILGUN_API_KEY?: string; // secret
   MAILGUN_DOMAIN?: string; // sending domain, e.g. mg.manacle.net
