@@ -200,7 +200,24 @@ async function loadReleases() {
 const dialog = $('contact');
 const form = $('inquiry-form');
 const status = $('form-status');
-function openContact() { dialog.showModal(); }
+// Cloudflare Turnstile: the script loads the first time the dialog opens. With no site key (local
+// dev without one) the widget is skipped and the worker doesn't ask for a token either.
+const captcha = $('turnstile');
+let captchaWidget = null;
+function loadCaptcha() {
+  const sitekey = captcha.dataset.sitekey;
+  if (!sitekey || captchaWidget !== null) return;
+  captchaWidget = false;
+  window.onTurnstileLoad = () => {
+    captchaWidget = window.turnstile.render(captcha, { sitekey, theme: 'dark', action: 'contact' });
+  };
+  const s = document.createElement('script');
+  s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad';
+  s.async = true;
+  s.onerror = () => { captchaWidget = null; status.textContent = 'The verification check could not load. Please try again.'; };
+  document.head.append(s);
+}
+function openContact() { dialog.showModal(); loadCaptcha(); }
 for (const b of document.querySelectorAll('[data-open-contact]')) b.addEventListener('click', openContact);
 $('close-contact').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
@@ -213,12 +230,14 @@ form.addEventListener('submit', async (e) => {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(Object.fromEntries(new FormData(form))),
   }).catch(() => null);
+  // Tokens are single-use, so get a fresh one for any further attempt.
+  if (captchaWidget) window.turnstile.reset(captchaWidget);
   if (res?.ok) {
     form.reset();
     status.textContent = 'Received. We will be in touch.';
   } else {
     const body = await res?.json().catch(() => null);
-    status.textContent = body?.errors ? Object.values(body.errors).join(' ') : 'Something went wrong. Please try again.';
+    status.textContent = body?.errors ? Object.values(body.errors).join(' ') : body?.error ?? 'Something went wrong. Please try again.';
   }
 });
 

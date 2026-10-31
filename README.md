@@ -191,6 +191,25 @@ Setup:
 `sendMail()` can be reused for any other outbound email (e.g. an admin reply tool); pass it
 `mailgunConfig(env)` and `{ to, subject, text, html?, replyTo?, tags? }`.
 
+### Spam protection — Cloudflare Turnstile
+
+The contact form uses [Turnstile](https://developers.cloudflare.com/turnstile/), Cloudflare's captcha
+(usually invisible, sometimes a single checkbox). The widget loads only when the contact dialog opens, and the
+worker checks its single-use token with Turnstile's `siteverify` before storing or emailing anything
+(`src/turnstile.ts`). A failed check gets a 403 and nothing is saved or sent. If `siteverify` can't be reached,
+the visitor gets a 503 asking them to try again later. The honeypot field stays as a second filter.
+
+Setup:
+
+1. **Cloudflare dashboard → Turnstile → Add widget**: hostnames `manacle.net` (add `manacle.pages.dev` for
+   previews), mode **Managed**.
+2. Set `TURNSTILE_SITE_KEY` (plain variable) and `TURNSTILE_SECRET_KEY` (**Secret**) on the Pages project.
+   The worker adds the site key to the page, so it isn't in the code.
+
+With no `TURNSTILE_SECRET_KEY` the check is skipped and a warning is logged. With no `TURNSTILE_SITE_KEY` the
+widget isn't shown, so set both or neither. Locally, Cloudflare's always-pass test keys in
+`.dev.vars.example` work.
+
 ### Inbound — Cloudflare Email Routing
 
 Receiving needs no code: **Cloudflare Email Routing** accepts mail for `@manacle.net` and forwards it to
@@ -249,6 +268,8 @@ only used for local dev and migrations. Bindings and variables live on the Pages
 | `MAILGUN_DOMAIN` | Mailgun sending domain, e.g. `mg.manacle.net` |
 | `MAILGUN_FROM` | optional, default `MANACLE <noreply@MAILGUN_DOMAIN>` |
 | `MAILGUN_API_BASE` | optional, `https://api.eu.mailgun.net` for an EU-region domain |
+| `TURNSTILE_SITE_KEY` | Turnstile widget site key (public) |
+| `TURNSTILE_SECRET_KEY` | **Secret.** Turnstile secret key; unset = captcha not checked |
 
 **Build variables** (optional, enables automatic D1 migrations on `main` builds)
 
