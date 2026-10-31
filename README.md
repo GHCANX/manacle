@@ -6,7 +6,7 @@ Serverless site for the heavy metal band **MANACLE** (Toronto), running entirely
 - **Cloudflare D1** — shows, releases, tracks, inquiries
 - **Mailgun** — outbound email (contact-form notifications)
 - **Cloudflare Email Routing** — inbound email, forwarded to real inboxes (dashboard config only)
-- **Cloudflare Pages Git integration** — builds and deploys on push to `main`
+- **Cloudflare Pages Git integration** — builds and deploys on push to `main` (preview deployments are off)
 - **GitHub Actions** — checks only (typecheck, tests, build, migration dry-run). No Cloudflare secrets in GitHub.
 
 No Docker. Everything runs on Node.js 22+ and Wrangler.
@@ -255,8 +255,20 @@ only used for local dev and migrations. Bindings and variables live on the Pages
 | Build command | `npm run build` |
 | Build output directory | `dist` |
 
-**Bindings** — add a **D1 database** binding: variable name `DB` → `manacle-db`
-(for both Production and Preview).
+**Bindings** (Production)
+
+| Type | Variable name | Resource |
+|---|---|---|
+| D1 database | `DB` | `manacle-db` |
+| R2 bucket | `AUDIO` | `manacle-audio` (track audio; without it the site falls back to Bandcamp's player) |
+
+**Preview deployments: off.** *Settings → Builds → Branch control → Preview branches* is **None**, so pull
+requests don't get a `*.pages.dev` preview. Previews are public URLs, so this keeps unreviewed branches
+off the internet. The Preview environment has no bindings or secrets either. If you turn previews back on,
+give Preview its **own** D1 database (`npx wrangler d1 create manacle-db-preview`) and its own Mailgun and
+Turnstile settings. Never bind `manacle-db` there, or test submissions land in the real inquiries table and
+send real email. PR checks still run in GitHub Actions. Preview deployments made before the switch are still
+listed under *Deployments* and can be deleted there.
 
 **Variables and Secrets** (runtime)
 
