@@ -1,11 +1,10 @@
+import { alertAdmin } from '../alerts';
 import type { Env } from '../env';
 import { json } from '../http';
 import { type Inquiry, validateInquiry } from '../inquiry';
 import { type MailgunConfig, mailgunConfig, type OutboundMessage, sendMail } from '../mail/mailgun';
+import { DEFAULT_CONTACT_RECIPIENT } from '../mail/recipients';
 import { verifyTurnstile } from '../turnstile';
-
-// Where inquiry notifications go when CONTACT_RECIPIENT_EMAIL isn't set.
-export const DEFAULT_CONTACT_RECIPIENT = 'manacle@manacle.net';
 
 const UNAVAILABLE = 'Verification is unavailable right now. Please try again later.';
 
@@ -34,7 +33,8 @@ export async function postInquiry(request: Request, env: Env, ctx: ExecutionCont
   // Checked after validation so a typo doesn't use up the visitor's single-use token.
   // Fails closed: without the secret the form would email anyone a confirmation unchecked.
   if (!env.TURNSTILE_SECRET_KEY) {
-    console.error('TURNSTILE_SECRET_KEY not set; refusing the inquiry.');
+    alertAdmin(env, ctx, 'turnstile-no-secret', 'Contact form closed: TURNSTILE_SECRET_KEY is not set',
+      'Set TURNSTILE_SECRET_KEY (Secret) on the Pages project. Until then every submission gets a 503.');
     return json({ error: UNAVAILABLE }, { status: 503 });
   }
   const captcha = await verifyTurnstile(
@@ -44,6 +44,11 @@ export async function postInquiry(request: Request, env: Env, ctx: ExecutionCont
     new URL(request.url).hostname,
   );
   if (!captcha.ok) {
+    if (captcha.reason === 'unavailable') {
+      alertAdmin(env, ctx, 'turnstile-unavailable', 'Contact form: Turnstile verification unavailable',
+        'siteverify was unreachable or rejected the secret key (or a test key is set in production). ' +
+        'Visitors get a 503 and nothing is stored. See the logs for the exact error.');
+    }
     return captcha.reason === 'unavailable'
       ? json({ error: UNAVAILABLE }, { status: 503 })
       : json({ errors: { captcha: 'Please complete the verification and try again.' } }, { status: 403 });
@@ -60,21 +65,31 @@ export async function postInquiry(request: Request, env: Env, ctx: ExecutionCont
   // The inquiry is already saved, so email in the background and never fail the request over it.
   const mailgun = mailgunConfig(env);
   if (mailgun) {
-    ctx.waitUntil(sendInquiryEmails(mailgun, inquiry, env.CONTACT_RECIPIENT_EMAIL || DEFAULT_CONTACT_RECIPIENT));
+    ctx.waitUntil(
+      sendInquiryEmails(mailgun, inquiry, env.CONTACT_RECIPIENT_EMAIL || DEFAULT_CONTACT_RECIPIENT).then((sent) => {
+        if (!sent) {
+          // Quoted in full so it isn't missed; it's also in D1 (inquiries table).
+          alertAdmin(env, ctx, 'inquiry-notification-failed', `Inquiry from ${name} was not emailed to the band`,
+            `It is saved in D1 (inquiries). Mailgun refused or couldn't be reached; see the logs.\n\n` +
+            inquiryNotification(inquiry, '').text);
+        }
+      }),
+    );
   }
   return json({ ok: true }, { status: 201 });
 }
 
 /**
  * Sends the band notification and the sender's confirmation independently: one failing (or throwing)
- * never stops the other. Failures are logged, never thrown.
+ * never stops the other. Failures are logged, never thrown. Resolves to whether the band's
+ * notification was accepted by Mailgun.
  */
 export async function sendInquiryEmails(
   config: MailgunConfig,
   inquiry: Inquiry,
   recipient: string,
   fetcher?: (req: Request) => Promise<Response>,
-): Promise<void> {
+): Promise<boolean> {
   const jobs = [
     ['notification', inquiryNotification(inquiry, recipient)],
     ['confirmation', inquiryConfirmation(inquiry, recipient)],
@@ -85,6 +100,7 @@ export async function sendInquiryEmails(
     if (r.status === 'rejected') console.error(`Mailgun ${label} request failed`, r.reason);
     else if (!r.value.ok) console.error(`Mailgun ${label} ${r.value.status}: ${r.value.error}`);
   });
+  return results[0].status === 'fulfilled' && results[0].value.ok;
 }
 
 function subjectLabel(inquiry: Inquiry): string {
