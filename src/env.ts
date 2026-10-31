@@ -7,6 +7,8 @@ export interface Env {
   AUDIO?: R2Bucket;
   SITE_CANONICAL_URL: string;
   CONTACT_RECIPIENT_EMAIL?: string; // default manacle@manacle.net
+  // Admin alerts (src/alerts.ts) go here; default CONTACT_RECIPIENT_EMAIL. Sent through Mailgun.
+  ADMIN_ALERT_EMAIL?: string;
   // Outbound email via Mailgun (src/mail/mailgun.ts). Unset key or domain = no email is sent.
   MAILGUN_API_KEY?: string; // secret
   MAILGUN_DOMAIN?: string; // sending domain, e.g. mg.manacle.net
