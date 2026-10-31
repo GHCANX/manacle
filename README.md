@@ -165,11 +165,18 @@ npx wrangler d1 execute DB --remote --command "DELETE FROM products; INSERT INTO
 
 ### Outbound — Mailgun
 
-When the contact form saves an inquiry, the worker emails it to `CONTACT_RECIPIENT_EMAIL` through the
+When the contact form saves an inquiry, the worker sends two emails through the
 [Mailgun HTTP API](https://documentation.mailgun.com/docs/mailgun/api-reference/send/mailgun/messages)
-(`src/mail/mailgun.ts`; Workers can't use SMTP). **Reply-To** is the sender, so hitting reply in your mail
-client answers them directly. Sending happens after the response (`waitUntil`) and failures are only logged,
-so a Mailgun outage never loses an inquiry: it's always in D1 first. With no `MAILGUN_API_KEY` /
+(`src/mail/mailgun.ts`; Workers can't use SMTP):
+
+- **Notification** to `CONTACT_RECIPIENT_EMAIL` (default `manacle@manacle.net`) with the sender's name, email,
+  inquiry type and message. **Reply-To** is the sender, so hitting reply answers them directly.
+- **Confirmation** to the sender ("Confirmation: We received your message") quoting what they sent.
+  Its Reply-To is `CONTACT_RECIPIENT_EMAIL`, so their replies reach the band.
+
+Both are sent independently after the response (`waitUntil` + `Promise.allSettled`), so a failed confirmation
+never drops the notification. Failures are only logged, so a Mailgun outage never loses an inquiry: it's
+always in D1 first. With no `MAILGUN_API_KEY` /
 `MAILGUN_DOMAIN` set, nothing is sent.
 
 Setup:
@@ -237,7 +244,7 @@ only used for local dev and migrations. Bindings and variables live on the Pages
 | Name | Value |
 |---|---|
 | `SITE_CANONICAL_URL` | `https://manacle.net` |
-| `CONTACT_RECIPIENT_EMAIL` | e.g. `booking@manacle.net` |
+| `CONTACT_RECIPIENT_EMAIL` | optional, default `manacle@manacle.net` |
 | `MAILGUN_API_KEY` | **Secret.** Mailgun sending API key |
 | `MAILGUN_DOMAIN` | Mailgun sending domain, e.g. `mg.manacle.net` |
 | `MAILGUN_FROM` | optional, default `MANACLE <noreply@MAILGUN_DOMAIN>` |
