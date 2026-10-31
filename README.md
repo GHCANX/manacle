@@ -15,7 +15,7 @@ No Docker. Everything runs on Node.js 22+ and Wrangler.
 src/
   index.ts              router: 301 alias → canonical domain, security headers, API, audio, static assets
   client/player.ts      audio engine + floating dock (bundled to dist/player.js)
-  routes/audio.ts       GET /audio/<key> from R2, with Range support
+  routes/audio.ts       GET /audio/<key> from R2 (player only, Range support); GET /api/audio (edge-cached)
   routes/shows.ts       GET  /api/shows[?all=1]
   routes/releases.ts    GET  /api/releases   (with tracklists)
   routes/inquiries.ts   POST /api/inquiries  (JSON or form; honeypot field "website"), emails the band
@@ -92,8 +92,17 @@ and upload `01.mp3`, `02.mp3`, ….
 npx wrangler r2 object put <bucket>/demonstration-of-force/01.mp3 --file=./01.mp3 --content-type=audio/mpeg --remote
 ```
 
-New uploads show up on the site within about a minute (`/api/audio` is cached for 60s). A track becomes playable
-as soon as its file exists. A release with no uploaded files keeps the Bandcamp embed.
+New uploads show up on the site within about a minute (`/api/audio` is kept in Cloudflare's edge cache for 60s,
+so the bucket is listed at most once a minute per data centre). A track becomes playable as soon as its file exists.
+A release with no uploaded files keeps the Bandcamp embed.
+
+**Player-only access.** `/audio/<key>` answers only the site's own player: an `<audio>` request from a
+manacle.net page (`Sec-Fetch-Dest: audio`, `Sec-Fetch-Site: same-origin`; older browsers fall back to a
+same-origin `Referer`, and iOS's media stack is allowed). Opening the URL directly, `curl`, a download manager
+or another site embedding the file gets a **403**. Responses are `Cache-Control: private`, so no shared cache
+hands the file out. This stops casual downloads and hotlinking. It isn't DRM: headers can be forged, and
+anything a browser can play it can save. Keep lossless masters out of the bucket (a 192 kbps MP3 is plenty).
+A malformed `/audio/` URL is a 404.
 
 To point one track somewhere else, set `tracks.audio_url` in D1 (migration `0003`). It overrides the path match.
 
