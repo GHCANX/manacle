@@ -7,6 +7,8 @@ import { verifyTurnstile } from '../turnstile';
 // Where inquiry notifications go when CONTACT_RECIPIENT_EMAIL isn't set.
 export const DEFAULT_CONTACT_RECIPIENT = 'manacle@manacle.net';
 
+const UNAVAILABLE = 'Verification is unavailable right now. Please try again later.';
+
 // POST /api/inquiries  (JSON or form-encoded) -> checks the Turnstile token, stores a booking/press
 // inquiry, emails it to the band (CONTACT_RECIPIENT_EMAIL) and sends the sender a confirmation, both
 // through Mailgun
@@ -30,19 +32,21 @@ export async function postInquiry(request: Request, env: Env, ctx: ExecutionCont
   if (!result.ok) return json({ errors: result.errors }, { status: 422 });
 
   // Checked after validation so a typo doesn't use up the visitor's single-use token.
-  if (env.TURNSTILE_SECRET_KEY) {
-    const captcha = await verifyTurnstile(
-      env.TURNSTILE_SECRET_KEY,
-      input['cf-turnstile-response'],
-      request.headers.get('cf-connecting-ip'),
-    );
-    if (!captcha.ok) {
-      return captcha.reason === 'unavailable'
-        ? json({ error: 'Verification is unavailable right now. Please try again later.' }, { status: 503 })
-        : json({ errors: { captcha: 'Please complete the verification and try again.' } }, { status: 403 });
-    }
-  } else {
-    console.warn('TURNSTILE_SECRET_KEY not set; accepting the inquiry without a captcha check.');
+  // Fails closed: without the secret the form would email anyone a confirmation unchecked.
+  if (!env.TURNSTILE_SECRET_KEY) {
+    console.error('TURNSTILE_SECRET_KEY not set; refusing the inquiry.');
+    return json({ error: UNAVAILABLE }, { status: 503 });
+  }
+  const captcha = await verifyTurnstile(
+    env.TURNSTILE_SECRET_KEY,
+    input['cf-turnstile-response'],
+    request.headers.get('cf-connecting-ip'),
+    new URL(request.url).hostname,
+  );
+  if (!captcha.ok) {
+    return captcha.reason === 'unavailable'
+      ? json({ error: UNAVAILABLE }, { status: 503 })
+      : json({ errors: { captcha: 'Please complete the verification and try again.' } }, { status: 403 });
   }
 
   const inquiry = result.value;

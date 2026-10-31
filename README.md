@@ -196,19 +196,31 @@ Setup:
 The contact form uses [Turnstile](https://developers.cloudflare.com/turnstile/), Cloudflare's captcha
 (usually invisible, sometimes a single checkbox). The widget loads only when the contact dialog opens, and the
 worker checks its single-use token with Turnstile's `siteverify` before storing or emailing anything
-(`src/turnstile.ts`). A failed check gets a 403 and nothing is saved or sent. If `siteverify` can't be reached,
-the visitor gets a 503 asking them to try again later. The honeypot field stays as a second filter.
+(`src/turnstile.ts`). The token must also have been issued **on the host the form was posted to** and for the
+widget's `contact` action, so a token from another site or widget is refused.
+
+| Situation | Response | Stored / emailed |
+|---|---|---|
+| Valid token | 201 | yes |
+| Missing, failed, wrong-host or wrong-action token | 403 | no |
+| `siteverify` unreachable, or a bad secret | 503, "try again later" | no |
+| `TURNSTILE_SECRET_KEY` not set | 503 (fails closed) | no |
+| Cloudflare test secret on a non-localhost host | 503 (treated as misconfigured) | no |
+
+The honeypot field stays as a second filter. In the browser, the **Dispatch** button is disabled while a
+request is in flight and won't send until the widget has produced a token, so a double click can't burn the
+single-use token.
 
 Setup:
 
-1. **Cloudflare dashboard → Turnstile → Add widget**: hostnames `manacle.net` (add `manacle.pages.dev` for
-   previews), mode **Managed**.
+1. **Cloudflare dashboard → Turnstile → Add widget**: hostname `manacle.net` (add `manacle.pages.dev` if
+   the form should work there too), mode **Managed**.
 2. Set `TURNSTILE_SITE_KEY` (plain variable) and `TURNSTILE_SECRET_KEY` (**Secret**) on the Pages project.
-   The worker adds the site key to the page, so it isn't in the code.
+   The worker adds the site key to the page, so it isn't in the code. **Both are required**: without the
+   secret the form is closed.
 
-With no `TURNSTILE_SECRET_KEY` the check is skipped and a warning is logged. With no `TURNSTILE_SITE_KEY` the
-widget isn't shown, so set both or neither. Locally, Cloudflare's always-pass test keys in
-`.dev.vars.example` work.
+Locally, `.dev.vars.example` ships Cloudflare's always-pass test keys; the worker accepts their results on
+`localhost` only.
 
 ### Inbound — Cloudflare Email Routing
 
@@ -269,7 +281,7 @@ only used for local dev and migrations. Bindings and variables live on the Pages
 | `MAILGUN_FROM` | optional, default `MANACLE <noreply@MAILGUN_DOMAIN>` |
 | `MAILGUN_API_BASE` | optional, `https://api.eu.mailgun.net` for an EU-region domain |
 | `TURNSTILE_SITE_KEY` | Turnstile widget site key (public) |
-| `TURNSTILE_SECRET_KEY` | **Secret.** Turnstile secret key; unset = captcha not checked |
+| `TURNSTILE_SECRET_KEY` | **Secret.** Turnstile secret key. Required: unset = the contact form answers 503 |
 
 **Build variables** (optional, enables automatic D1 migrations on `main` builds)
 
