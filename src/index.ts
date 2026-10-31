@@ -1,8 +1,9 @@
 import { canonicalRedirect } from './canonical';
 import type { Env } from './env';
+import { SECURITY_HEADERS } from './headers';
 import { json } from './http';
 import { pageFor, rewritePage, trailingSlashRedirect } from './pages';
-import { getAudio, getAudioIndex } from './routes/audio';
+import { audioKey, getAudio, getAudioIndex } from './routes/audio';
 import { postInquiry } from './routes/inquiries';
 import { getReleases } from './routes/releases';
 import { getShows } from './routes/shows';
@@ -12,14 +13,6 @@ import { injectSiteKey } from './turnstile';
 
 // Used when SITE_CANONICAL_URL isn't configured on the deployment.
 const DEFAULT_CANONICAL_URL = 'https://manacle.net';
-
-const SECURITY_HEADERS: Record<string, string> = {
-  'strict-transport-security': 'max-age=31536000; includeSubDomains; preload',
-  'x-content-type-options': 'nosniff',
-  'referrer-policy': 'strict-origin-when-cross-origin',
-  'x-frame-options': 'DENY',
-  'permissions-policy': 'camera=(), microphone=(), geolocation=()',
-};
 
 async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
@@ -32,7 +25,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
       if (pathname === '/api/posts' && method === 'GET') return await getPosts(env);
       if (pathname === '/api/releases' && method === 'GET') return await getReleases(env);
       if (pathname === '/api/products' && method === 'GET') return await getProducts(env);
-      if (pathname === '/api/audio' && method === 'GET') return await getAudioIndex(env);
+      if (pathname === '/api/audio' && method === 'GET') return await getAudioIndex(request, env, ctx);
       if (pathname === '/api/inquiries' && method === 'POST') return await postInquiry(request, env, ctx);
     } catch (err) {
       console.error(err);
@@ -42,7 +35,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   }
 
   if (pathname.startsWith('/audio/') && (method === 'GET' || method === 'HEAD')) {
-    return getAudio(request, env, decodeURIComponent(pathname.slice('/audio/'.length)));
+    return getAudio(request, env, audioKey(pathname));
   }
 
   const slashless = trailingSlashRedirect(pathname);
