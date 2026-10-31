@@ -10,6 +10,7 @@ export function parseRange(header: string | null, size: number): { offset: numbe
   if (!m || (m[1] === '' && m[2] === '')) return null;
   if (m[1] === '') {
     const length = Math.min(Number(m[2]), size);
+    if (length === 0) return null;
     return { offset: size - length, length };
   }
   const offset = Number(m[1]);
@@ -18,9 +19,42 @@ export function parseRange(header: string | null, size: number): { offset: numbe
   return { offset, length: end - offset + 1 };
 }
 
+/** `/audio/<key>` path → bucket key, or null when the percent-encoding is malformed (e.g. "%E0%A4%A"). */
+export function audioKey(pathname: string): string | null {
+  try {
+    return decodeURIComponent(pathname.slice('/audio/'.length));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * True for the site's own player: an <audio> element on a manacle.net page. Browsers mark that
+ * request Sec-Fetch-Dest: audio + Sec-Fetch-Site: same-origin, while opening the URL directly is a
+ * "document" request and another site embedding it is cross-site. Browsers without Sec-Fetch-*
+ * fall back to a same-origin Referer; iOS's media stack (AppleCoreMedia) may send neither.
+ * Every header here can be forged by a script, so this stops casual downloads and hotlinking, not
+ * a determined copier: anything a browser can play, it can save.
+ */
+export function isPlayerRequest(request: Request): boolean {
+  const h = request.headers;
+  const site = h.get('sec-fetch-site');
+  if (site !== null) return site === 'same-origin' && h.get('sec-fetch-dest') === 'audio';
+  if (/AppleCoreMedia/.test(h.get('user-agent') ?? '')) return true;
+  const referer = h.get('referer');
+  if (!referer) return false;
+  try {
+    return new URL(referer).origin === new URL(request.url).origin;
+  } catch {
+    return false;
+  }
+}
+
 // GET /audio/<key> -> streams an object from the AUDIO R2 bucket, with Range support for seeking.
-export async function getAudio(request: Request, env: Env, key: string): Promise<Response> {
+// Only the site's player may fetch it (isPlayerRequest); anything else gets a 403.
+export async function getAudio(request: Request, env: Env, key: string | null): Promise<Response> {
   if (!env.AUDIO || !key || key.includes('..')) return new Response('Not found', { status: 404 });
+  if (!isPlayerRequest(request)) return new Response('Forbidden', { status: 403 });
 
   const head = await env.AUDIO.head(key);
   if (!head) return new Response('Not found', { status: 404 });
@@ -28,7 +62,9 @@ export async function getAudio(request: Request, env: Env, key: string): Promise
   const headers = new Headers({
     'content-type': head.httpMetadata?.contentType ?? TYPES[key.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream',
     'accept-ranges': 'bytes',
-    'cache-control': 'public, max-age=86400',
+    // private: a shared cache would hand the file to requests that never passed isPlayerRequest.
+    'cache-control': 'private, max-age=86400',
+    'content-disposition': 'inline',
     etag: head.httpEtag,
   });
 
@@ -83,8 +119,24 @@ export function audioIndex(keys: string[]): Record<string, string> {
   return index;
 }
 
+const AUDIO_INDEX_TTL = 60;
+
 // GET /api/audio -> which tracks have audio in the bucket, so uploads need no database edits.
-export async function getAudioIndex(env: Env): Promise<Response> {
+// Listing the bucket is an R2 Class A operation, so the answer is kept in the edge cache for
+// AUDIO_INDEX_TTL seconds (Worker responses aren't cached on their own).
+export async function getAudioIndex(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  // Not available on *.pages.dev or in tests; then every request lists the bucket.
+  const cache = (globalThis as { caches?: CacheStorage }).caches?.default;
+  const cacheKey = new Request(new URL('/api/audio', request.url));
+  const hit = await cache?.match(cacheKey);
+  if (hit) return hit;
+
+  const response = await listAudioIndex(env);
+  if (cache) ctx.waitUntil(cache.put(cacheKey, response.clone()));
+  return response;
+}
+
+async function listAudioIndex(env: Env): Promise<Response> {
   const keys: string[] = [];
   if (env.AUDIO) {
     let cursor: string | undefined;
@@ -95,6 +147,6 @@ export async function getAudioIndex(env: Env): Promise<Response> {
     } while (cursor);
   }
   return new Response(JSON.stringify(audioIndex(keys)), {
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=60' },
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': `public, max-age=${AUDIO_INDEX_TTL}` },
   });
 }
