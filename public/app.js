@@ -298,6 +298,21 @@ external.addEventListener('keydown', (e) => {
 });
 for (const a of external.querySelectorAll('a')) a.addEventListener('click', () => { external.open = false; });
 
+// Mobile menu toggle (the CSS shows it only on narrow screens): same closing rules as External,
+// and it closes when the window widens to the desktop layout.
+const navToggle = $('nav-toggle');
+const siteNav = $('site-nav');
+const setNav = (open) => navToggle.setAttribute('aria-expanded', String(open));
+navToggle.addEventListener('click', () => setNav(navToggle.getAttribute('aria-expanded') !== 'true'));
+document.addEventListener('click', (e) => {
+  if (!navToggle.contains(e.target) && !siteNav.contains(e.target)) setNav(false);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && navToggle.getAttribute('aria-expanded') === 'true') { setNav(false); navToggle.focus(); }
+});
+for (const a of siteNav.querySelectorAll('a')) a.addEventListener('click', () => setNav(false));
+matchMedia('(max-width: 900px), (max-height: 560px)').addEventListener('change', (e) => { if (!e.matches) setNav(false); });
+
 // ---------- Gallery ----------
 // Add band photos to public/images/gallery/ and list them here; `album` drives the sidebar filter.
 const GALLERY = [
