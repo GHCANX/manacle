@@ -335,6 +335,8 @@ body.dock-open .app { padding-bottom: calc(var(--dock-h) + 2 * var(--gap)); tran
 
 /* ---------- Footer ---------- */
 .bar { display: flex; justify-content: space-between; font-size: .66rem; letter-spacing: .18em; text-transform: uppercase; color: var(--ash); padding: 0 4px; }
+/* Phones show only "© year Manacle" and "Est. 2012"; tablets and desktop keep the full subtitle. */
+@media (max-width: 768px) { .bar-tagline { display: none; } }
 
 /* ---------- Dialog ---------- */
 dialog {
