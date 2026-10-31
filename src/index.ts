@@ -15,6 +15,10 @@ import { injectSiteKey } from './turnstile';
 // Used when SITE_CANONICAL_URL isn't configured on the deployment.
 const DEFAULT_CANONICAL_URL = 'https://manacle.net';
 
+// Files deliberately removed from the site. Answered here with 410 Gone: Pages' asset cache can keep
+// serving a deleted file under its old Cache-Control for days, and a zone cache purge doesn't reach it.
+const GONE = new Set(['/downloads/manacle-electronic-press-kit.pdf']);
+
 async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   const { pathname } = url;
@@ -37,6 +41,10 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
 
   if (pathname.startsWith('/audio/') && (method === 'GET' || method === 'HEAD')) {
     return getAudio(request, env, audioKey(pathname));
+  }
+
+  if (GONE.has(pathname)) {
+    return new Response('Gone', { status: 410, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   }
 
   const slashless = trailingSlashRedirect(pathname);
