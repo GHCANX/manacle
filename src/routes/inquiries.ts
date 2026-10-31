@@ -1,10 +1,13 @@
 import type { Env } from '../env';
 import { json } from '../http';
 import { type Inquiry, validateInquiry } from '../inquiry';
-import { mailgunConfig, type OutboundMessage, sendMail } from '../mail/mailgun';
+import { type MailgunConfig, mailgunConfig, type OutboundMessage, sendMail } from '../mail/mailgun';
 
-// POST /api/inquiries  (JSON or form-encoded) -> stores a booking/press inquiry and emails it to
-// CONTACT_RECIPIENT_EMAIL through Mailgun
+// Where inquiry notifications go when CONTACT_RECIPIENT_EMAIL isn't set.
+export const DEFAULT_CONTACT_RECIPIENT = 'manacle@manacle.net';
+
+// POST /api/inquiries  (JSON or form-encoded) -> stores a booking/press inquiry, emails it to the band
+// (CONTACT_RECIPIENT_EMAIL) and sends the sender a confirmation, both through Mailgun
 export async function postInquiry(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const type = request.headers.get('content-type') ?? '';
   let input: Record<string, unknown>;
@@ -34,25 +37,81 @@ export async function postInquiry(request: Request, env: Env, ctx: ExecutionCont
 
   // The inquiry is already saved, so email in the background and never fail the request over it.
   const mailgun = mailgunConfig(env);
-  if (mailgun && env.CONTACT_RECIPIENT_EMAIL) {
-    ctx.waitUntil(
-      sendMail(mailgun, inquiryNotification(inquiry, env.CONTACT_RECIPIENT_EMAIL))
-        .then((r) => { if (!r.ok) console.error(`Mailgun ${r.status}: ${r.error}`); })
-        .catch((err) => console.error('Mailgun request failed', err)),
-    );
+  if (mailgun) {
+    ctx.waitUntil(sendInquiryEmails(mailgun, inquiry, env.CONTACT_RECIPIENT_EMAIL || DEFAULT_CONTACT_RECIPIENT));
   }
   return json({ ok: true }, { status: 201 });
 }
 
+/**
+ * Sends the band notification and the sender's confirmation independently: one failing (or throwing)
+ * never stops the other. Failures are logged, never thrown.
+ */
+export async function sendInquiryEmails(
+  config: MailgunConfig,
+  inquiry: Inquiry,
+  recipient: string,
+  fetcher?: (req: Request) => Promise<Response>,
+): Promise<void> {
+  const jobs = [
+    ['notification', inquiryNotification(inquiry, recipient)],
+    ['confirmation', inquiryConfirmation(inquiry, recipient)],
+  ] as const;
+  const results = await Promise.allSettled(jobs.map(([, msg]) => sendMail(config, msg, fetcher)));
+  results.forEach((r, i) => {
+    const label = jobs[i][0];
+    if (r.status === 'rejected') console.error(`Mailgun ${label} request failed`, r.reason);
+    else if (!r.value.ok) console.error(`Mailgun ${label} ${r.value.status}: ${r.value.error}`);
+  });
+}
+
+function subjectLabel(inquiry: Inquiry): string {
+  return inquiry.subject[0].toUpperCase() + inquiry.subject.slice(1);
+}
+
 /** Email to the band for a new inquiry; replying goes straight to the sender. */
 export function inquiryNotification(inquiry: Inquiry, to: string): OutboundMessage {
-  const label = inquiry.subject[0].toUpperCase() + inquiry.subject.slice(1);
+  const label = subjectLabel(inquiry);
   return {
     to,
     subject: `[${label}] New inquiry from ${inquiry.name}`,
     // Quoted so commas etc. in the name can't split it into several addresses.
     replyTo: `"${inquiry.name.replace(/["\\]/g, '')}" <${inquiry.email}>`,
-    text: `${inquiry.message}\n\n—\nFrom: ${inquiry.name} <${inquiry.email}>\nType: ${label}\nSent from the manacle.net contact form.`,
+    text: [
+      `Name: ${inquiry.name}`,
+      `Email: ${inquiry.email}`,
+      `Subject: ${label}`,
+      '',
+      'Message:',
+      inquiry.message,
+      '',
+      '—',
+      'Sent from the manacle.net contact form.',
+    ].join('\n'),
     tags: ['inquiry', inquiry.subject],
+  };
+}
+
+/** Auto-reply to the sender confirming we got their inquiry; replying reaches the band. */
+export function inquiryConfirmation(inquiry: Inquiry, replyTo: string): OutboundMessage {
+  return {
+    to: inquiry.email,
+    subject: 'Confirmation: We received your message',
+    replyTo,
+    text: [
+      `Hi ${inquiry.name},`,
+      '',
+      'Thanks for reaching out to MANACLE. We received your message and will get back to you as soon as possible.',
+      '',
+      'Here is a copy of what you sent:',
+      '',
+      `Subject: ${subjectLabel(inquiry)}`,
+      'Message:',
+      inquiry.message.replace(/^/gm, '> '),
+      '',
+      '— MANACLE',
+      'https://manacle.net',
+    ].join('\n'),
+    tags: ['inquiry-confirmation', inquiry.subject],
   };
 }

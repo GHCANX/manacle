@@ -1,7 +1,7 @@
 # Local-only values for `npm run dev`. Copy to .dev.vars (gitignored).
 # Production values are set in the Cloudflare dashboard: Worker → Settings → Variables and Secrets.
 SITE_CANONICAL_URL=http://localhost:8787
-CONTACT_RECIPIENT_EMAIL=booking@manacle.net
+CONTACT_RECIPIENT_EMAIL=manacle@manacle.net
 # Outbound email (Mailgun). Leave unset locally to skip sending; inquiries are still stored.
 # MAILGUN_API_KEY=key-...
 # MAILGUN_DOMAIN=mg.manacle.net
