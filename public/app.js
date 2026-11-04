@@ -374,6 +374,9 @@ let products = [
   { title: 'No Fear to Persevere', category: 'Music', format: 'Digital LP', image: '/images/shop/no-fear-to-persevere.webp',
     description: 'Debut full-length, released 2018 on No Remorse Records. Six tracks, as MP3, FLAC and more.', price: 'Name your price',
     bandcamp_url: `${BANDCAMP}/album/no-fear-to-persevere-2`, bandcamp_item: { type: 'album', id: 1859837064 } },
+  { title: 'Demonstration of Force Shirt', category: 'Apparel', format: 'Shirt', image: '/images/shop/demonstration-of-force-shirt.webp',
+    description: 'Black T-shirt, white print, Gildan Heavy Cotton (100% cotton). Artwork by Florence Sofia, design by Brett Hexx, printed by Chippewar.', price: 'CA$20',
+    bandcamp_url: `${BANDCAMP}/merch/demonstration-of-force-design`, bandcamp_item: null },
 ];
 let shopCategory = 'All';
 let product = null;
