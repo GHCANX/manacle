@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_ATTEMPTS } from '../src/confirm';
 import type { Env } from '../src/env';
+import { maybeRunNewsletter, resetNewsletterCheck, runBatch } from '../src/newsletter-batch';
+import { mailgunConfig } from '../src/mail/mailgun';
 import { adminApi } from '../src/routes/admin';
 import { testD1 } from './helpers/d1';
 
@@ -8,6 +10,8 @@ import { testD1 } from './helpers/d1';
 
 const ADMIN = 'bob@manacle.net';
 let sent: { url: string; form: FormData }[];
+let members: string[];
+let unsubscribed: string[];
 
 function env(extra: Partial<Env> = {}): Env {
   return { DB: testD1(), MAILGUN_API_KEY: 'key', MAILGUN_DOMAIN: 'mg.manacle.net', MAILGUN_LIST_ADDRESS: 'news@mg.manacle.net', ...extra } as Env;
@@ -20,9 +24,21 @@ const post = { published_at: '2026-12-18', title: 'New site', body: 'Shows and m
 
 beforeEach(() => {
   sent = [];
+  members = ['a@example.com', 'b@example.com'];
+  unsubscribed = [];
   vi.stubGlobal('fetch', async (req: Request) => {
+    const url = new URL(req.url);
     if (req.url.includes('/templates/')) {
-      return Response.json({ template: { name: 'winter', version: { template: '<p>Hi</p><a href="%mailing_list_unsubscribe_url%">x</a>', headers: { Subject: 'Winter news' } } } });
+      return Response.json({ template: { name: 'winter', version: { template: '<p>Hi</p><a href="%unsubscribe_url%">x</a>', headers: { Subject: 'Winter news' } } } });
+    }
+    // Mailgun paging: page=2 is empty.
+    if (url.pathname.endsWith('/members/pages')) {
+      return Response.json(url.searchParams.get('page') ? { items: [] }
+        : { items: members.map((address) => ({ address, subscribed: true })), paging: { next: `${req.url}&page=2` } });
+    }
+    if (url.pathname.endsWith('/unsubscribes')) {
+      return Response.json(url.searchParams.get('page') ? { items: [] }
+        : { items: unsubscribed.map((address) => ({ address })), paging: { next: `${req.url}&page=2` } });
     }
     sent.push({ url: req.url, form: await req.formData() });
     return Response.json({ id: '<id@mg>', message: 'Queued' });
@@ -61,18 +77,93 @@ describe('admin confirmations', () => {
     expect(sent).toHaveLength(0);
   });
 
-  it('sends a newsletter template to the Mailgun list once confirmed, and logs it', async () => {
+  it('sends a newsletter to the list members once confirmed, skipping unsubscribed, and logs it', async () => {
     const e = env();
+    unsubscribed = ['b@example.com'];
+    members = ['a@example.com', 'B@example.com', 'c@example.com'];
     const { id } = await (await call(e, 'confirm', { action: 'newsletter-send', template: 'winter', subject: 'Winter news' })).json() as { id: string };
     const res = await call(e, 'execute', { id, code: lastCode() });
     expect(res.status).toBe(200);
     const msg = sent.at(-1)!;
     expect(msg.url).toBe('https://api.mailgun.net/v3/mg.manacle.net/messages');
-    expect(msg.form.get('to')).toBe('news@mg.manacle.net');
+    expect(msg.form.getAll('to')).toEqual(['a@example.com', 'c@example.com']);
+    expect(JSON.parse(String(msg.form.get('recipient-variables')))).toEqual({ 'a@example.com': {}, 'c@example.com': {} });
     expect(msg.form.get('template')).toBe('winter');
     expect(msg.form.get('subject')).toBe('Winter news');
-    const log = await (await call(e, 'newsletters')).json() as { sent_by: string }[];
-    expect(log[0].sent_by).toBe(ADMIN);
+    const log = await (await call(e, 'newsletters')).json() as { newsletters: { sent_by: string; status: string; sent_count: number; total: number }[] };
+    expect(log.newsletters[0]).toMatchObject({ sent_by: ADMIN, status: 'sent', sent_count: 2, total: 2 });
+  });
+
+  it('sends at most the daily limit, and the rest on later days', async () => {
+    const e = env({ NEWSLETTER_DAILY_LIMIT: '50' });
+    members = Array.from({ length: 120 }, (_, i) => `fan${String(i).padStart(3, '0')}@example.com`);
+    const { id } = await (await call(e, 'confirm', { action: 'newsletter-send', template: 'winter', subject: 'Winter news' })).json() as { id: string };
+    const done = await (await call(e, 'execute', { id, code: lastCode() })).json() as { batch: { sent: number; remaining: number } };
+    expect(done.batch).toMatchObject({ sent: 50, remaining: 70 });
+    const mg = mailgunConfig(e)!;
+    // Same day: nothing more goes out.
+    expect(await runBatch(e, mg)).toMatchObject({ sent: 0, sentToday: 50, remaining: 70 });
+    const tomorrow = new Date(Date.now() + 86_400_000);
+    expect(await runBatch(e, mg, tomorrow)).toMatchObject({ sent: 50, remaining: 20 });
+    const later = new Date(Date.now() + 2 * 86_400_000);
+    expect(await runBatch(e, mg, later)).toMatchObject({ sent: 20, remaining: 0 });
+    const everyone = sent.filter((m) => m.form.get('template')).flatMap((m) => m.form.getAll('to'));
+    expect(new Set(everyone).size).toBe(120);
+    expect(everyone).toHaveLength(120);
+    const log = await (await call(e, 'newsletters')).json() as { newsletters: { status: string; sent_count: number }[] };
+    expect(log.newsletters[0]).toMatchObject({ status: 'sent', sent_count: 120 });
+  });
+
+  it('sends the next day\'s batch on a site visit, checking at most every 10 minutes', async () => {
+    resetNewsletterCheck();
+    const e = env({ NEWSLETTER_DAILY_LIMIT: '1' });
+    const mg = mailgunConfig(e)!;
+    expect(await maybeRunNewsletter(e, mg)).toBeNull(); // nothing being sent
+    const { id } = await (await call(e, 'confirm', { action: 'newsletter-send', template: 'winter', subject: 'Winter news' })).json() as { id: string };
+    await call(e, 'execute', { id, code: lastCode() });
+    const tomorrow = Date.now() + 86_400_000;
+    expect(await maybeRunNewsletter(e, mg, tomorrow)).toMatchObject({ sent: 1, remaining: 0 });
+    resetNewsletterCheck();
+    expect(await maybeRunNewsletter(e, mg, tomorrow + 1000)).toBeNull();
+  });
+
+  it('puts a failed batch back to try again, and can stop a send', async () => {
+    const e = env({ NEWSLETTER_DAILY_LIMIT: '1' });
+    const { id } = await (await call(e, 'confirm', { action: 'newsletter-send', template: 'winter', subject: 'Winter news' })).json() as { id: string };
+    const realFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', async (req: Request) => (req.url.endsWith('/messages') && sent.length > 0 ? new Response('nope', { status: 500 }) : realFetch(req)));
+    const done = await (await call(e, 'execute', { id, code: lastCode() })).json() as { batch: { sent: number; error?: string; remaining: number } };
+    expect(done.batch.sent).toBe(0);
+    expect(done.batch.error).toMatch(/500/);
+    expect(done.batch.remaining).toBe(2);
+    const { newsletters } = await (await call(e, 'newsletters')).json() as { newsletters: { id: number }[] };
+    expect((await call(e, `newsletters/${newsletters[0].id}/cancel`, {})).status).toBe(200);
+    vi.stubGlobal('fetch', realFetch);
+    expect(await runBatch(e, mailgunConfig(e)!)).toMatchObject({ sent: 0, remaining: 0 });
+  });
+
+  it('adds, edits and deletes a show with codes', async () => {
+    const e = env();
+    const show = { date: '2027-05-01', venue: 'The Rivoli', city: 'Toronto', bands: 'Manacle\r\nOther Band', price: '$20', flyer_url: '/media/shows/x.png' };
+    let { id } = await (await call(e, 'confirm', { action: 'show-create', ...show })).json() as { id: string };
+    let res = await (await call(e, 'execute', { id, code: lastCode() })).json() as { show: { id: number; slug: string; bands: string; country: string; status: string } };
+    expect(res.show).toMatchObject({ slug: '2027-05-01-the-rivoli', bands: 'Manacle\nOther Band', country: 'Canada', status: 'upcoming' });
+    // A second show the same night at the same venue gets its own slug.
+    ({ id } = await (await call(e, 'confirm', { action: 'show-create', ...show })).json() as { id: string });
+    const second = await (await call(e, 'execute', { id, code: lastCode() })).json() as { show: { id: number; slug: string } };
+    expect(second.show.slug).toBe('2027-05-01-the-rivoli-2');
+    ({ id } = await (await call(e, 'confirm', { action: 'show-update', id: res.show.id, ...show, venue: 'Lee\'s Palace' })).json() as { id: string });
+    res = await (await call(e, 'execute', { id, code: lastCode() })).json() as typeof res;
+    expect(res.show.slug).toBe('2027-05-01-lee-s-palace');
+    ({ id } = await (await call(e, 'confirm', { action: 'show-delete', id: second.show.id })).json() as { id: string });
+    await call(e, 'execute', { id, code: lastCode() });
+    expect((await (await call(e, 'shows')).json() as unknown[]).length).toBe(1);
+  });
+
+  it('rejects a show without a venue before emailing a code', async () => {
+    const res = await call(env(), 'confirm', { action: 'show-create', date: '2027-05-01', city: 'Toronto' });
+    expect(res.status).toBe(422);
+    expect(sent).toHaveLength(0);
   });
 
   it('limits how many codes can be requested', async () => {

@@ -16,5 +16,8 @@ export function testD1(): D1Database {
     async first<T>() { return (db.prepare(sql).get(...args) ?? null) as T | null; },
     async all<T>() { return { results: db.prepare(sql).all(...args) as T[], success: true }; },
   });
-  return { prepare: (sql: string) => statement(sql) } as unknown as D1Database;
+  return {
+    prepare: (sql: string) => statement(sql),
+    async batch(stmts: { run(): Promise<unknown> }[]) { const out = []; for (const s of stmts) out.push(await s.run()); return out; },
+  } as unknown as D1Database;
 }

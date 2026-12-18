@@ -5,6 +5,9 @@ export interface Env {
   ASSETS: Fetcher;
   // Optional R2 bucket holding track audio, served at /audio/<key>.
   AUDIO?: R2Bucket;
+  // Optional R2 bucket (manacle-media) for images uploaded from /admin (show flyers, venue photos),
+  // served at /media/<key>.
+  MEDIA?: R2Bucket;
   SITE_CANONICAL_URL: string;
   CONTACT_RECIPIENT_EMAIL?: string; // default manacle@manacle.net
   // Admin alerts (src/alerts.ts) go here; default CONTACT_RECIPIENT_EMAIL. Sent through Mailgun.
@@ -27,5 +30,6 @@ export interface Env {
   // Newsletter (src/newsletter.ts): the Mailgun mailing list signups join and newsletters go to.
   MAILGUN_LIST_ADDRESS?: string; // e.g. news@mg.manacle.net
   NEWSLETTER_FROM?: string; // default "MANACLE <news@MAILGUN_DOMAIN>"
+  NEWSLETTER_DAILY_LIMIT?: string; // most newsletter emails per day (src/newsletter-batch.ts); default 50
 }
 

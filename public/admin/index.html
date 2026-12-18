@@ -20,6 +20,7 @@
 
   <nav class="admin-tabs" role="tablist" aria-label="Admin sections">
     <button role="tab" aria-selected="true" data-tab="news">News</button>
+    <button role="tab" aria-selected="false" data-tab="shows">Shows</button>
     <button role="tab" aria-selected="false" data-tab="newsletter">Newsletter</button>
   </nav>
 
@@ -42,6 +43,53 @@
     <ul class="admin-list" id="post-list"></ul>
   </section>
 
+  <!-- Shows -->
+  <section class="admin-panel" id="tab-shows" hidden>
+    <form class="admin-form" id="show-form">
+      <h2 class="eyebrow">Add a show</h2>
+      <input type="hidden" name="id">
+      <div class="row">
+        <label>Date<input type="date" name="date" required></label>
+        <label class="grow">Event name <small>(optional)</small><input name="title" maxlength="140" placeholder="Winter Warlords"></label>
+        <label>Status<select name="status">
+          <option value="upcoming">Upcoming</option><option value="confirmed">Confirmed</option>
+          <option value="selling_fast">Selling fast</option><option value="sold_out">Sold out</option><option value="cancelled">Cancelled</option>
+        </select></label>
+      </div>
+      <div class="row">
+        <label class="grow">Venue<input name="venue" required maxlength="140"></label>
+        <label>City<input name="city" required maxlength="80" value="Toronto"></label>
+        <label>Country<input name="country" maxlength="80" value="Canada"></label>
+      </div>
+      <label>Venue address <small>(used for the Google Maps link)</small><input name="address" maxlength="200" placeholder="123 Queen St W, Toronto, ON"></label>
+      <div class="row">
+        <label>Doors<input name="doors" maxlength="40" placeholder="7:00 PM"></label>
+        <label class="grow">Ticket price<input name="price" maxlength="100" placeholder="$15 advance / $20 door"></label>
+        <label class="grow">Ticket link <small>(optional)</small><input type="url" name="ticket_url" maxlength="500" placeholder="https://"></label>
+      </div>
+      <label>Description<textarea name="description" rows="3" maxlength="2000"></textarea></label>
+      <label>Bands <small>(one per line, in running order)</small><textarea name="bands" rows="4" maxlength="1000"></textarea></label>
+      <div class="row images">
+        <div class="image-field" data-field="flyer_url">
+          <span>Flyer</span>
+          <img alt="" hidden>
+          <input type="hidden" name="flyer_url">
+          <label class="btn small">Upload…<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden></label>
+          <button class="btn small" type="button" data-remove hidden>Remove</button>
+        </div>
+        <div class="image-field" data-field="venue_image_url">
+          <span>Venue photo</span>
+          <img alt="" hidden>
+          <input type="hidden" name="venue_image_url">
+          <label class="btn small">Upload…<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden></label>
+          <button class="btn small" type="button" data-remove hidden>Remove</button>
+        </div>
+      </div>
+      <div class="actions"><button class="btn primary" type="submit">Save show…</button><button class="btn" type="reset">Clear</button><p class="status" role="status"></p></div>
+    </form>
+    <ul class="admin-list" id="show-list"></ul>
+  </section>
+
   <!-- Newsletter -->
   <section class="admin-panel" id="tab-newsletter" hidden>
     <form class="admin-form" id="newsletter-form">
@@ -61,6 +109,8 @@
     </form>
     <iframe class="nl-preview" id="nl-frame" title="Newsletter preview" sandbox hidden></iframe>
     <h2 class="eyebrow">Sent</h2>
+    <p class="muted" id="nl-quota"></p>
+    <div class="actions"><button class="btn small" type="button" id="nl-run" hidden>Send today's batch now</button><p class="status" id="nl-run-status" role="status"></p></div>
     <ul class="admin-list" id="newsletter-list"></ul>
   </section>
 

@@ -301,23 +301,32 @@ matching directive in `src/headers.ts`, or the browser will block it and log a C
 `/` Music, `/shows` (and `/shows/<date>-<venue>` for one show), `/gallery`, `/shop`, `/about`. Every path serves
 `index.html`; the worker rewrites the title, canonical URL and visible view (`src/pages.ts`), and `public/app.js`
 switches views in place. Shows come from D1 `shows` (migration `0006` adds address, doors, price, bands, flyer
-and venue images). When `/api/shows` can't be reached, placeholder shows are drawn so the styling can be checked.
+and venue images). Placeholder shows are drawn when `/api/shows` can't be reached, and on `*.pages.dev`/localhost
+while there are no real shows, so the styling can be checked; manacle.net never shows them.
 
 **Press kit:** put the photos in `press-kit/`. The build zips them into `/downloads/manacle-press-kit.zip` and shows
 the Gallery's download link; with an empty folder the link stays hidden.
 
-## Admin (`/admin`): news and newsletters
+## Admin (`/admin`): news, shows and newsletters
 
 - **Sign-in:** Cloudflare Access (Zero Trust → Access → Applications) guards `manacle.net/admin` and
   `manacle.net/api/admin`, allowing emails ending in `@manacle.net` (one-time PIN). The worker checks the Access
   token again (`src/access.ts`), so set `ACCESS_TEAM_DOMAIN` (e.g. `https://<team>.cloudflareaccess.com`) and
   `ACCESS_AUD` (the application's Audience tag). Without both, the admin answers 503.
-- **Every change is confirmed by email:** publishing, editing or deleting a news entry, and sending a newsletter,
+- **Shows:** add, edit or delete shows. Flyers and venue photos are uploaded to the R2 bucket `manacle-media`
+  (binding `MEDIA`, served at `/media/shows/…`). A show's URL is `/shows/<date>-<venue>`.
+- **Every change is confirmed by email:** publishing, editing or deleting a news entry or a show, and sending a newsletter,
   first emails a 6-digit code to `ADMIN_CODE_EMAIL` (default `admin@manacle.net`). The action runs only when that
   code is typed in the dialog within 10 minutes (5 tries; `src/confirm.ts`).
 - **Newsletters are Mailgun templates.** Create them in Mailgun (Send → Templates) on `mg.manacle.net`. The admin
-  lists them, previews the active version, sends you a test, and sends to the mailing list `MAILGUN_LIST_ADDRESS`.
-  Each template must contain `%mailing_list_unsubscribe_url%` (Mailgun replaces it with the reader's own link).
+  lists them, previews the active version, sends you a test, and sends to the members of `MAILGUN_LIST_ADDRESS`.
+  Each template must contain a link to `%unsubscribe_url%` (Mailgun replaces it with the reader's own link;
+  unsubscribed addresses are skipped on later sends).
+- **Sent in batches:** at most `NEWSLETTER_DAILY_LIMIT` (default 50) newsletter emails go out per Toronto day, so the
+  Mailgun quota stays free for the contact form and admin codes (`src/newsletter-batch.ts`). The first batch goes
+  out when you confirm. Pages has no cron triggers (and the account's free cron slots are taken), so each later
+  day's batch goes out in the background on the first site visit that day, or from the admin's "Send today's
+  batch now". The admin shows progress and can stop a send.
 - **Subscribers** are members of that Mailgun mailing list. The footer's Newsletter form adds them
   (`POST /api/subscribe`, Turnstile action `newsletter`). Import the Bandcamp list (Bandcamp → Tools → Mailing
   list → export) in Mailgun: Mailing lists → the list → Upload.
@@ -359,6 +368,7 @@ only used for local dev and migrations. Bindings and variables live on the Pages
 |---|---|---|
 | D1 database | `DB` | `manacle-db` |
 | R2 bucket | `AUDIO` | `manacle-audio` (track audio; without it the site falls back to Bandcamp's player) |
+| R2 bucket | `MEDIA` | `manacle-media` (images uploaded in the admin: show flyers, venue photos) |
 
 **Preview deployments: off.** *Settings → Builds → Branch control → Preview branches* is **None**, so pull
 requests don't get a `*.pages.dev` preview. Previews are public URLs, so this keeps unreviewed branches
@@ -383,6 +393,7 @@ listed under *Deployments* and can be deleted there.
 | `TURNSTILE_SECRET_KEY` | **Secret.** Turnstile secret key. Required: unset = the contact form answers 503 |
 | `MAILGUN_LIST_ADDRESS` | the Mailgun mailing list for the newsletter, e.g. `news@mg.manacle.net` |
 | `NEWSLETTER_FROM` | optional, default `MANACLE <news@MAILGUN_DOMAIN>` |
+| `NEWSLETTER_DAILY_LIMIT` | optional, most newsletter emails per day, default 50 |
 | `ACCESS_TEAM_DOMAIN` / `ACCESS_AUD` | Cloudflare Access team URL and the admin application's AUD tag |
 | `ADMIN_CODE_EMAIL` | optional, where admin confirmation codes go; default `admin@manacle.net` |
 

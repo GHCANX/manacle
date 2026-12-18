@@ -10,7 +10,7 @@ export const MAX_ATTEMPTS = 5;
 export const MAX_PENDING = 5;
 export const DEFAULT_CODE_EMAIL = 'admin@manacle.net';
 
-export type ConfirmAction = 'post-create' | 'post-update' | 'post-delete' | 'newsletter-send';
+export type ConfirmAction = 'post-create' | 'post-update' | 'post-delete' | 'show-create' | 'show-update' | 'show-delete' | 'newsletter-send';
 
 export async function sha256(text: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
