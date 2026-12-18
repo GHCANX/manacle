@@ -20,8 +20,8 @@
 <body>
   <div class="app">
 
-    <!-- Desktop: Contact | logo | sections + External. Mobile: menu toggle | logo | Contact,
-         with the sections and External folded into the toggle's dropdown. -->
+    <!-- Wide desktop: logo | sections + External | Contact. Narrower desktop: Contact | logo | sections + External.
+         Mobile: menu toggle | logo | Contact, with the sections and External folded into the toggle's dropdown. -->
     <header class="top">
       <button class="nav-toggle" type="button" id="nav-toggle" aria-controls="site-nav" aria-expanded="false" aria-label="Menu">
         <span aria-hidden="true"></span>
@@ -34,15 +34,18 @@
       <div class="nav-panel" id="site-nav">
         <nav class="views" aria-label="Sections">
           <a href="/" data-view="music" aria-current="page">Music</a>
+          <a href="/shows" data-view="shows">Shows</a>
           <a href="/gallery" data-view="gallery">Gallery</a>
           <a href="/shop" data-view="shop">Shop</a>
+          <a href="/about" data-view="about">About</a>
         </nav>
         <details class="menu" id="external">
           <summary>External</summary>
           <div class="menu-list">
             <a href="https://manacleheavymetal.bandcamp.com/music" target="_blank" rel="noopener">Bandcamp ↗</a>
-            <a href="https://www.metal-archives.com/bands/Manacle/3540371077" target="_blank" rel="noopener">Metal Archives ↗</a>
             <a href="https://www.discogs.com/artist/6377354-Manacle-2" target="_blank" rel="noopener">Discogs ↗</a>
+            <a href="https://www.instagram.com/manacleheavymetal/" target="_blank" rel="noopener">Instagram ↗</a>
+            <a href="https://www.youtube.com/@HardandHeavyRecords" target="_blank" rel="noopener">YouTube ↗</a>
           </div>
         </details>
       </div>
@@ -70,6 +73,37 @@
       </section>
     </main>
 
+    <!-- Shows: the list, or one show (/shows/<slug>). The cover frame holds the show's flyer. -->
+    <section class="stage view shows" id="view-shows" aria-label="Shows" hidden>
+      <figure class="cover"><button class="zoom" type="button" id="show-flyer-zoom" aria-label="Enlarge flyer" hidden><img id="show-flyer" alt="" loading="lazy"></button></figure>
+      <div class="browser">
+        <div class="show-list-pane" id="show-list-pane">
+          <p class="eyebrow">Upcoming shows</p>
+          <ol class="show-list scroll" id="show-list"><li class="muted">Loading shows…</li></ol>
+        </div>
+        <article class="show-detail scroll" id="show-detail" hidden></article>
+      </div>
+    </section>
+
+    <!-- About: band photo in the cover frame, description and lineup beside it. -->
+    <section class="stage view about" id="view-about" aria-label="About" hidden>
+      <figure class="cover"><img id="about-photo" src="/images/band-2026.webp" alt="MANACLE: Inti Paredes, Aidan Morris and Matthew Armstrong" loading="lazy" width="500" height="500"></figure>
+      <div class="browser about-info scroll">
+        <p class="eyebrow">About</p>
+        <h2 class="title">Manacle</h2>
+        <!-- Placeholder description: replace with the band's own text. -->
+        <p class="lede">Traditional heavy metal forged in Toronto. Twin-edged riffs, galloping rhythm and high-steel
+          vocals in the spirit of the NWOBHM and the speed metal underground. Placeholder description, to be replaced
+          with the band's own words.</p>
+        <h3 class="eyebrow">Lineup</h3>
+        <ul class="lineup">
+          <li><span>Inti Paredes</span><small>Guitars, Vocals</small></li>
+          <li><span>Aidan Morris</span><small>Bass</small></li>
+          <li><span>Matthew Armstrong</span><small>Drums</small></li>
+        </ul>
+      </div>
+    </section>
+
     <!-- Gallery and Shop reuse the music view's .cover frame so the featured image is identical in size. -->
     <section class="stage view gallery" id="view-gallery" aria-label="Gallery" hidden>
       <figure class="cover"><img id="gallery-image" alt="" loading="lazy"></figure>
@@ -88,7 +122,9 @@
           <h2 class="title" id="product-title"></h2>
           <p class="muted" id="product-desc"></p>
           <p class="price" id="product-price" hidden></p>
-          <!-- Music only: Bandcamp's own player, so fans can preview before buying. -->
+          <!-- Music: the site's own player when the tracks are hosted (same as the Music page), otherwise
+               Bandcamp's player, so fans can preview before buying. -->
+          <ol class="tracks product-tracks" id="product-tracks" hidden></ol>
           <div class="player product-player" id="product-player" hidden>
             <div class="player-frame" id="product-player-frame"></div>
           </div>
@@ -101,39 +137,34 @@
 
     <!-- The sidebar follows the current view: info tabs for Music, albums for Gallery, the catalogue for Shop. -->
     <aside class="side">
-        <div class="side-pane" id="side-music">
-        <div class="tabs" role="tablist" aria-label="Info">
-          <button role="tab" id="tab-updates" aria-controls="panel-updates" aria-selected="true">Updates</button>
-          <button role="tab" id="tab-band" aria-controls="panel-band" aria-selected="false" tabindex="-1">Band</button>
+      <div class="side-pane" id="side-music">
+        <h2 class="side-head eyebrow">News</h2>
+        <div class="feed scroll" id="posts"><p class="muted">Loading news…</p></div>
+      </div>
+
+      <div class="side-pane" id="side-shows" hidden>
+        <h2 class="side-head eyebrow">Never miss a show</h2>
+        <div class="side-body">
+          <p class="muted">Get new dates and releases by email. No spam, and you can unsubscribe any time.</p>
+          <button class="btn primary" type="button" data-open-newsletter>Join the newsletter</button>
         </div>
+      </div>
 
-        <section class="tabpanel scroll" id="panel-updates" role="tabpanel" aria-labelledby="tab-updates">
-          <h2 class="eyebrow first">News</h2>
-          <div id="posts" class="feed"><p class="muted">Loading updates…</p></div>
-        </section>
-
-        <section class="tabpanel scroll" id="panel-band" role="tabpanel" aria-labelledby="tab-band" hidden>
-          <p class="lede">Traditional heavy metal forged in Toronto. Twin-edged riffs, galloping rhythm and
-            high-steel vocals in the spirit of the NWOBHM and the speed metal underground.</p>
-          <p>Debut LP <em>No Fear to Persevere</em> (2018) on No Remorse Records. Back in 2023 after a
-            break, with <em>Demonstration of Force</em> out in 2026.</p>
-          <h2 class="eyebrow">Lineup</h2>
-          <ul class="lineup">
-            <li><span>Inti Paredes</span><small>Guitars, Vocals</small></li>
-            <li><span>Aidan Morris</span><small>Bass</small></li>
-            <li><span>Matthew Armstrong</span><small>Drums</small></li>
-          </ul>
-          <dl class="facts">
-            <div><dt>Origin</dt><dd>Toronto, ON</dd></div>
-            <div><dt>Formed</dt><dd>2012</dd></div>
-            <div><dt>Label</dt><dd>No Remorse Records</dd></div>
-          </dl>
-        </section>
+      <div class="side-pane" id="side-about" hidden>
+        <h2 class="side-head eyebrow">Follow</h2>
+        <nav class="follow side-body" aria-label="Manacle elsewhere">
+          <a href="https://manacleheavymetal.bandcamp.com/music" target="_blank" rel="noopener">Bandcamp <span aria-hidden="true">↗</span></a>
+          <a href="https://www.instagram.com/manacleheavymetal/" target="_blank" rel="noopener">Instagram <span aria-hidden="true">↗</span></a>
+          <a href="https://www.youtube.com/@HardandHeavyRecords" target="_blank" rel="noopener">YouTube <span aria-hidden="true">↗</span></a>
+          <a href="https://www.discogs.com/artist/6377354-Manacle-2" target="_blank" rel="noopener">Discogs <span aria-hidden="true">↗</span></a>
+        </nav>
       </div>
 
       <div class="side-pane" id="side-gallery" hidden>
         <h2 class="side-head eyebrow">Albums</h2>
         <div class="albums scroll" id="gallery-albums" role="group" aria-label="Filter photos by album"></div>
+        <!-- Shown by the build once press-kit/ has photos (it zips them into this file). -->
+        <a class="press-kit" id="press-kit" href="/downloads/manacle-press-kit.zip" download hidden>Download press kit <small>(.zip)</small></a>
       </div>
 
       <div class="side-pane" id="side-shop" hidden>
@@ -146,8 +177,9 @@
     </aside>
 
     <footer class="bar">
-      <span>&copy; <span id="year"></span> Manacle</span>
-      <span><span class="bar-tagline">Heavy Metal · Toronto · </span>Est. 2012</span>
+      <span class="bar-left"><span><span class="bar-tagline">Heavy Metal · Toronto · </span>Est. 2012</span>
+        <button class="bar-link" type="button" data-open-newsletter>Newsletter</button></span>
+      <span class="bar-mid">&copy; <span id="year"></span> Manacle</span>
     </footer>
   </div>
 
@@ -175,12 +207,35 @@
       <label>Message<textarea name="message" rows="5" required minlength="10" maxlength="3000"></textarea></label>
       <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
       <!-- Cloudflare Turnstile; the worker fills in data-sitekey. -->
-      <div id="turnstile"></div>
+      <div id="turnstile" data-turnstile></div>
       <div class="actions">
         <button class="btn primary" type="submit">Dispatch</button>
         <p id="form-status" role="status" class="muted"></p>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="newsletter" aria-labelledby="newsletter-title">
+    <form id="newsletter-form" novalidate>
+      <header class="dialog-head">
+        <h2 class="eyebrow" id="newsletter-title">Newsletter</h2>
+        <button class="icon" type="button" data-close aria-label="Close">&times;</button>
+      </header>
+      <p class="muted">Upcoming shows and new releases, straight to your inbox. Unsubscribe any time with the link in every email.</p>
+      <label>Email<input name="email" type="email" required maxlength="150" autocomplete="email"></label>
+      <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <div id="turnstile-newsletter" data-turnstile></div>
+      <div class="actions">
+        <button class="btn primary" type="submit">Subscribe</button>
+        <p class="form-status muted" role="status"></p>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Full-size view of a show flyer or venue photo. -->
+  <dialog id="lightbox" class="lightbox" aria-label="Image">
+    <button class="icon" type="button" data-close aria-label="Close">&times;</button>
+    <img alt="">
   </dialog>
 </body>
 </html>

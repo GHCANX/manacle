@@ -10,7 +10,8 @@ export type AlertKey =
   | 'turnstile-no-secret' // TURNSTILE_SECRET_KEY missing: the contact form is closed
   | 'turnstile-unavailable' // siteverify down, a bad secret or a test secret in production
   | 'inquiry-notification-failed' // the band wasn't emailed about an inquiry (it's still in D1)
-  | 'migration-missing'; // a D1 table doesn't exist: a migration hasn't been applied
+  | 'migration-missing' // a D1 table doesn't exist: a migration hasn't been applied
+  | 'newsletter-not-configured'; // Mailgun or MAILGUN_LIST_ADDRESS missing: newsletter signup is closed
 
 // One email per alert key per hour per Cloudflare data centre, so an outage sends one email,
 // not one per request.

@@ -4,8 +4,9 @@
 
 export const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
-// Matches `action` in public/app.js's turnstile.render(), so a token from another widget can't be reused here.
+// Match `action` in public/app.js's turnstile.render() calls, so a token from one form can't be used on another.
 export const TURNSTILE_ACTION = 'contact';
+export const NEWSLETTER_ACTION = 'newsletter';
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -31,6 +32,7 @@ export async function verifyTurnstile(
   remoteIp: string | null,
   hostname: string,
   fetcher: (req: Request) => Promise<Response> = fetch,
+  action: string = TURNSTILE_ACTION,
 ): Promise<TurnstileResult> {
   if (typeof token !== 'string' || token === '' || token.length > 2048) return { ok: false, reason: 'missing' };
   const form = new FormData();
@@ -50,8 +52,8 @@ export async function verifyTurnstile(
       return { ok: false, reason: 'unavailable' };
     }
     if (body.success) {
-      if (body.hostname === hostname && body.action === TURNSTILE_ACTION) return { ok: true };
-      console.warn(`Turnstile token for ${body.hostname}/${body.action}, expected ${hostname}/${TURNSTILE_ACTION}`);
+      if (body.hostname === hostname && body.action === action) return { ok: true };
+      console.warn(`Turnstile token for ${body.hostname}/${body.action}, expected ${hostname}/${action}`);
       return { ok: false, reason: 'invalid' };
     }
     const codes = body['error-codes'] ?? [];
@@ -67,9 +69,9 @@ export async function verifyTurnstile(
   }
 }
 
-/** Puts the public site key on the form's widget container, so it's configured in one place. */
+/** Puts the public site key on the forms' widget containers, so it's configured in one place. */
 export function injectSiteKey(html: Response, siteKey: string): Response {
   return new HTMLRewriter()
-    .on('#turnstile', { element: (el) => { el.setAttribute('data-sitekey', siteKey); } })
+    .on('[data-turnstile]', { element: (el) => { el.setAttribute('data-sitekey', siteKey); } })
     .transform(html);
 }

@@ -296,6 +296,34 @@ The worker adds these to every response (`src/headers.ts`): HSTS, `X-Content-Typ
 **Adding a third party** (an analytics script, a YouTube embed, images from a CDN): add its origin to the
 matching directive in `src/headers.ts`, or the browser will block it and log a CSP error in the console.
 
+## Pages
+
+`/` Music, `/shows` (and `/shows/<date>-<venue>` for one show), `/gallery`, `/shop`, `/about`. Every path serves
+`index.html`; the worker rewrites the title, canonical URL and visible view (`src/pages.ts`), and `public/app.js`
+switches views in place. Shows come from D1 `shows` (migration `0006` adds address, doors, price, bands, flyer
+and venue images). When `/api/shows` can't be reached, placeholder shows are drawn so the styling can be checked.
+
+**Press kit:** put the photos in `press-kit/`. The build zips them into `/downloads/manacle-press-kit.zip` and shows
+the Gallery's download link; with an empty folder the link stays hidden.
+
+## Admin (`/admin`): news and newsletters
+
+- **Sign-in:** Cloudflare Access (Zero Trust → Access → Applications) guards `manacle.net/admin` and
+  `manacle.net/api/admin`, allowing emails ending in `@manacle.net` (one-time PIN). The worker checks the Access
+  token again (`src/access.ts`), so set `ACCESS_TEAM_DOMAIN` (e.g. `https://<team>.cloudflareaccess.com`) and
+  `ACCESS_AUD` (the application's Audience tag). Without both, the admin answers 503.
+- **Every change is confirmed by email:** publishing, editing or deleting a news entry, and sending a newsletter,
+  first emails a 6-digit code to `ADMIN_CODE_EMAIL` (default `admin@manacle.net`). The action runs only when that
+  code is typed in the dialog within 10 minutes (5 tries; `src/confirm.ts`).
+- **Newsletters are Mailgun templates.** Create them in Mailgun (Send → Templates) on `mg.manacle.net`. The admin
+  lists them, previews the active version, sends you a test, and sends to the mailing list `MAILGUN_LIST_ADDRESS`.
+  Each template must contain `%mailing_list_unsubscribe_url%` (Mailgun replaces it with the reader's own link).
+- **Subscribers** are members of that Mailgun mailing list. The footer's Newsletter form adds them
+  (`POST /api/subscribe`, Turnstile action `newsletter`). Import the Bandcamp list (Bandcamp → Tools → Mailing
+  list → export) in Mailgun: Mailing lists → the list → Upload.
+
+Locally, set `ADMIN_DEV_EMAIL` in `.dev.vars` to use `/admin` on localhost without Access.
+
 ## Licence
 
 All rights reserved: see [`LICENSE`](LICENSE). The two web fonts in `public/fonts/` are under the SIL Open
@@ -353,6 +381,10 @@ listed under *Deployments* and can be deleted there.
 | `MAILGUN_API_BASE` | optional, `https://api.eu.mailgun.net` for an EU-region domain |
 | `TURNSTILE_SITE_KEY` | Turnstile widget site key (public) |
 | `TURNSTILE_SECRET_KEY` | **Secret.** Turnstile secret key. Required: unset = the contact form answers 503 |
+| `MAILGUN_LIST_ADDRESS` | the Mailgun mailing list for the newsletter, e.g. `news@mg.manacle.net` |
+| `NEWSLETTER_FROM` | optional, default `MANACLE <news@MAILGUN_DOMAIN>` |
+| `ACCESS_TEAM_DOMAIN` / `ACCESS_AUD` | Cloudflare Access team URL and the admin application's AUD tag |
+| `ADMIN_CODE_EMAIL` | optional, where admin confirmation codes go; default `admin@manacle.net` |
 
 **Build variables** (optional, enables automatic D1 migrations on `main` builds)
 

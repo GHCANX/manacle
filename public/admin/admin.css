@@ -1,0 +1,34 @@
+/* Admin layout. Builds on /styles.css (palette, buttons, inputs). The page scrolls normally. */
+body.admin { overflow: auto; height: auto; max-width: 1000px; margin: 0 auto; padding: 16px; }
+.admin-top { display: flex; align-items: center; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.admin-top img { mix-blend-mode: screen; height: auto; }
+.admin-top p { margin: 0; }
+#who { margin-left: auto; font-size: .8rem; }
+.admin-warn { margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--ember); color: var(--bone); background: rgb(224 54 44 / .1); }
+.admin-warn[hidden] { display: none; }
+.admin-tabs { display: flex; gap: 2px; margin: 16px 0; border-bottom: 1px solid var(--line); }
+.admin-tabs button {
+  all: unset; cursor: pointer; padding: 12px 16px; font: 600 .72rem var(--sans); letter-spacing: .18em; text-transform: uppercase;
+  color: var(--ash); border-bottom: 2px solid transparent;
+}
+.admin-tabs button[aria-selected="true"] { color: var(--bone); border-bottom-color: var(--ember); }
+.admin-panel { display: grid; gap: 18px; }
+.admin-panel[hidden] { display: none; }
+.admin-form { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); background: var(--panel); }
+.admin-form .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.admin-form .grow { flex: 1 1 200px; }
+.admin-form label small, .image-field small { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.admin-form .check { display: flex; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; font-size: .85rem; color: var(--bone); }
+.status { margin: 0; color: var(--ash); flex: 1; }
+.status.error { color: var(--ember); }
+.admin-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.admin-list li { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); }
+.admin-list li > div { flex: 1; min-width: 0; }
+.admin-list strong { display: block; font: italic 600 1.05rem var(--serif); text-transform: uppercase; }
+.admin-list small { color: var(--ash); }
+.nl-preview { width: 100%; height: 640px; border: 1px solid var(--line-2); background: #050507; }
+.nl-preview[hidden] { display: none; }
+
+#confirm-summary { margin: 0; }
+#confirm-sent { margin: 0; font-size: .85rem; }
+#confirm input[name=code] { font: 600 1.4rem ui-monospace, monospace; letter-spacing: .3em; }

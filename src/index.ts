@@ -3,11 +3,14 @@ import { canonicalRedirect } from './canonical';
 import type { Env } from './env';
 import { SECURITY_HEADERS } from './headers';
 import { json } from './http';
-import { pageFor, rewritePage, trailingSlashRedirect } from './pages';
+import { checkAdmin } from './access';
+import { type PageMeta, pageFor, rewritePage, showSlugFor, trailingSlashRedirect } from './pages';
+import { adminApi } from './routes/admin';
 import { audioKey, getAudio, getAudioIndex } from './routes/audio';
 import { postInquiry } from './routes/inquiries';
 import { getReleases } from './routes/releases';
-import { getShows } from './routes/shows';
+import { findShow, getShow, getShows } from './routes/shows';
+import { postSubscribe } from './routes/subscribe';
 import { getPosts } from './routes/posts';
 import { getProducts } from './routes/products';
 import { injectSiteKey } from './turnstile';
@@ -24,9 +27,38 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   const { pathname } = url;
   const method = request.method;
 
+  // Admin: Cloudflare Access guards these paths; the worker checks the Access token again here.
+  if (pathname === '/admin' || pathname.startsWith('/admin/') || pathname.startsWith('/api/admin/')) {
+    const admin = await checkAdmin(request, env);
+    const noindex = { 'x-robots-tag': 'noindex, nofollow', 'cache-control': 'no-store' };
+    if (!admin.ok) {
+      return pathname.startsWith('/api/')
+        ? json({ error: admin.error }, { status: admin.status, headers: noindex })
+        : new Response(admin.error, { status: admin.status, headers: { ...noindex, 'content-type': 'text/plain; charset=utf-8' } });
+    }
+    let res: Response;
+    if (pathname.startsWith('/api/admin/')) {
+      try {
+        res = await adminApi(request, env, admin.email, pathname.slice('/api/admin/'.length).split('/'));
+      } catch (err) {
+        alertAdmin(env, ctx, 'api-error', `${method} ${pathname} failed`, err);
+        res = json({ error: 'Something went wrong. Try again, or check the logs.' }, { status: 500 });
+      }
+    } else {
+      // /admin and /admin/ both serve public/admin/index.html.
+      const assetPath = pathname === '/admin' ? '/admin/' : pathname;
+      res = await env.ASSETS.fetch(new Request(new URL(assetPath, url), request));
+    }
+    res = new Response(res.body, res);
+    for (const [k, v] of Object.entries(noindex)) res.headers.set(k, v);
+    return res;
+  }
+
   if (pathname.startsWith('/api/')) {
     try {
       if (pathname === '/api/shows' && method === 'GET') return await getShows(request, env);
+      if (pathname.startsWith('/api/shows/') && method === 'GET') return await getShow(env, pathname.slice('/api/shows/'.length));
+      if (pathname === '/api/subscribe' && method === 'POST') return await postSubscribe(request, env, ctx);
       if (pathname === '/api/posts' && method === 'GET') return await getPosts(env, ctx);
       if (pathname === '/api/releases' && method === 'GET') return await getReleases(env);
       if (pathname === '/api/products' && method === 'GET') return await getProducts(env, ctx);
@@ -53,7 +85,29 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   if (page && page !== 'music') {
     const html = await env.ASSETS.fetch(new Request(new URL('/', url), request));
     if (!html.ok) return html;
-    return rewritePage(html, page, env.SITE_CANONICAL_URL || DEFAULT_CANONICAL_URL);
+    const canonical = env.SITE_CANONICAL_URL || DEFAULT_CANONICAL_URL;
+    const slug = showSlugFor(pathname);
+    if (!slug) return rewritePage(html, page, canonical);
+    // A show's own page: its title and flyer in the page's tags, so shared links preview well.
+    let meta: PageMeta = { path: pathname };
+    let status = 200;
+    try {
+      const show = await findShow(env, slug);
+      if (show) {
+        const date = new Date(`${show.date}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
+        meta = {
+          path: pathname,
+          title: `${show.title || `MANACLE at ${show.venue}`} · ${date} | MANACLE`,
+          description: `${date} at ${show.venue}, ${show.city}.${show.price ? ` ${show.price}.` : ''}`,
+          image: show.flyer_url && !show.flyer_url.endsWith('.svg') ? new URL(show.flyer_url, canonical).toString() : undefined,
+        };
+      } else status = 404;
+    } catch (err) {
+      // No database (a preview without bindings): the page still loads and app.js shows what it can.
+      console.warn('Show lookup failed', err);
+    }
+    const res = rewritePage(html, page, canonical, meta);
+    return status === 200 ? res : new Response(res.body, { status, headers: res.headers });
   }
 
   const asset = await env.ASSETS.fetch(request);

@@ -146,23 +146,24 @@ function renderShelf() {
   feature(0);
 }
 
-// ---------- Updates feed ----------
-// Shown until posts are added to the D1 `posts` table.
+// ---------- News feed ----------
 const POSTS = [
   { published_at: '2026', title: 'Demonstration of Force out now',
     body: 'Our new EP is streaming and available on Bandcamp.',
     link_url: `${BANDCAMP}/album/demonstration-of-force`, link_label: 'Listen on Bandcamp' },
 ];
 
+// Each entry is one card linking elsewhere (posted from the admin, /admin).
 function renderPost(p) {
   // A bare year ('2026') is shown as-is; full dates as 'Oct 29, 2026'.
   const date = p.published_at.length === 4 ? p.published_at
     : new Date(`${p.published_at.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' });
-  return el('article', { className: 'post' },
+  const external = !p.link_url.startsWith('/');
+  return el('a', { className: 'post', href: p.link_url, ...(external ? { target: '_blank', rel: 'noopener' } : {}) },
     el('time', { dateTime: p.published_at, textContent: date }),
     el('h3', { textContent: p.title }),
-    el('p', { textContent: p.body }),
-    link(p.link_url, p.link_label || 'Read more', 'link-btn'));
+    p.body ? el('p', { textContent: p.body }) : null,
+    el('span', { className: 'post-link', textContent: `${p.link_label || 'Read more'}${external ? ' ↗' : ''}` }));
 }
 
 async function loadPosts() {
@@ -194,92 +195,223 @@ async function loadReleases() {
   } catch { /* keep built-in catalog */ }
   releases = await attachAudio(releases);
   renderShelf();
+  renderProductPlayer();
 }
 
-// ---------- Contact dialog ----------
-const dialog = $('contact');
-const form = $('inquiry-form');
-const status = $('form-status');
-// Cloudflare Turnstile: the script loads the first time the dialog opens. With no site key (local
-// dev without one) the widget is skipped and the worker doesn't ask for a token either.
-const captcha = $('turnstile');
-let captchaWidget = null;
-function loadCaptcha() {
-  const sitekey = captcha.dataset.sitekey;
-  if (!sitekey || captchaWidget !== null) return;
-  captchaWidget = false;
-  window.onTurnstileLoad = () => {
-    captchaWidget = window.turnstile.render(captcha, { sitekey, theme: 'dark', action: 'contact' });
+// ---------- Dialogs: Contact and Newsletter ----------
+// Cloudflare Turnstile: the script loads the first time a form dialog opens, then each form gets its
+// own widget (action 'contact' or 'newsletter', checked by the worker). With no site key (local dev
+// without one) the widget is skipped and the worker doesn't ask for a token either.
+let turnstileReady = null;
+function loadTurnstile() {
+  turnstileReady ??= new Promise((resolve, reject) => {
+    window.onTurnstileLoad = () => resolve(window.turnstile);
+    const s = document.createElement('script');
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad';
+    s.async = true;
+    s.onerror = () => { turnstileReady = null; reject(new Error('Turnstile failed to load')); };
+    document.head.append(s);
+  });
+  return turnstileReady;
+}
+
+function closeOnBackdrop(dialog) {
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+  for (const b of dialog.querySelectorAll('[data-close]')) b.addEventListener('click', () => dialog.close());
+}
+
+/** Wires a form dialog: opens from `openers`, renders its captcha on first open, posts JSON to `endpoint`. */
+function formDialog({ dialog, form, status, captcha, action, endpoint, openers, done }) {
+  let widget = null;
+  const open = () => {
+    dialog.showModal();
+    if (!captcha.dataset.sitekey || widget !== null) return;
+    widget = false;
+    loadTurnstile()
+      .then((t) => { widget = t.render(captcha, { sitekey: captcha.dataset.sitekey, theme: 'dark', action }); })
+      .catch(() => { widget = null; status.textContent = 'The verification check could not load. Please try again.'; });
   };
-  const s = document.createElement('script');
-  s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad';
-  s.async = true;
-  s.onerror = () => { captchaWidget = null; status.textContent = 'The verification check could not load. Please try again.'; };
-  document.head.append(s);
-}
-function openContact() { dialog.showModal(); loadCaptcha(); }
-for (const b of document.querySelectorAll('[data-open-contact]')) b.addEventListener('click', openContact);
-$('close-contact').addEventListener('click', () => dialog.close());
-dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
-
-const submit = form.querySelector('[type="submit"]');
-form.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  // One request at a time: a second click would send the same single-use token and be refused.
-  if (submit.disabled) return;
-  // Don't send before the widget has a token; the worker would only refuse it.
-  if (captcha.dataset.sitekey && !(captchaWidget && window.turnstile.getResponse(captchaWidget))) {
-    status.textContent = 'Please complete the verification first.';
-    return;
-  }
-  submit.disabled = true;
-  status.textContent = 'Sending…';
-  const res = await fetch('/api/inquiries', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(Object.fromEntries(new FormData(form))),
-  }).catch(() => null);
-  submit.disabled = false;
-  // Tokens are single-use, so get a fresh one for any further attempt.
-  if (captchaWidget) window.turnstile.reset(captchaWidget);
-  if (res?.ok) {
-    form.reset();
-    status.textContent = 'Received. We will be in touch.';
-  } else {
-    const body = await res?.json().catch(() => null);
-    status.textContent = body?.errors ? Object.values(body.errors).join(' ') : body?.error ?? 'Something went wrong. Please try again.';
-  }
-});
-
-// ---------- Tabs ----------
-const tabs = [...document.querySelectorAll('[role="tab"]')];
-function selectTab(tab) {
-  for (const t of tabs) {
-    const on = t === tab;
-    t.setAttribute('aria-selected', String(on));
-    t.tabIndex = on ? 0 : -1;
-    $(t.getAttribute('aria-controls')).hidden = !on;
-  }
-  tab.focus();
-}
-for (const t of tabs) {
-  t.addEventListener('click', () => selectTab(t));
-  t.addEventListener('keydown', (e) => {
-    const i = tabs.indexOf(t);
-    if (e.key === 'ArrowRight') selectTab(tabs[(i + 1) % tabs.length]);
-    if (e.key === 'ArrowLeft') selectTab(tabs[(i - 1 + tabs.length) % tabs.length]);
+  for (const b of document.querySelectorAll(openers)) b.addEventListener('click', open);
+  closeOnBackdrop(dialog);
+  const submit = form.querySelector('[type="submit"]');
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    // One request at a time: a second click would send the same single-use token and be refused.
+    if (submit.disabled) return;
+    // Don't send before the widget has a token; the worker would only refuse it.
+    if (captcha.dataset.sitekey && !(widget && window.turnstile.getResponse(widget))) {
+      status.textContent = 'Please complete the verification first.';
+      return;
+    }
+    submit.disabled = true;
+    status.textContent = 'Sending…';
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(Object.fromEntries(new FormData(form))),
+    }).catch(() => null);
+    submit.disabled = false;
+    // Tokens are single-use, so get a fresh one for any further attempt.
+    if (widget) window.turnstile.reset(widget);
+    if (res?.ok) {
+      form.reset();
+      status.textContent = done;
+    } else {
+      const body = await res?.json().catch(() => null);
+      status.textContent = body?.errors ? Object.values(body.errors).join(' ') : body?.error ?? 'Something went wrong. Please try again.';
+    }
   });
 }
 
-// ---------- Views (Music / Gallery / Shop) ----------
-// Path routes (/, /gallery, /shop) swap the stage in place: no reload, and the page never scrolls.
-// The Worker serves the same HTML for each path, with the right view already shown.
-const VIEWS = ['music', 'gallery', 'shop'];
-const TITLES = { music: 'MANACLE | Heavy Metal from Toronto', gallery: 'Gallery | MANACLE', shop: 'Shop | MANACLE' };
+formDialog({
+  dialog: $('contact'), form: $('inquiry-form'), status: $('form-status'), captcha: $('turnstile'),
+  action: 'contact', endpoint: '/api/inquiries', openers: '[data-open-contact]', done: 'Received. We will be in touch.',
+});
+$('close-contact').addEventListener('click', () => $('contact').close());
+const newsletterForm = $('newsletter-form');
+formDialog({
+  dialog: $('newsletter'), form: newsletterForm, status: newsletterForm.querySelector('.form-status'),
+  captcha: $('turnstile-newsletter'), action: 'newsletter', endpoint: '/api/subscribe', openers: '[data-open-newsletter]',
+  done: "You're on the list. Thanks for subscribing.",
+});
+
+// Lightbox for show flyers and venue photos.
+const lightbox = $('lightbox');
+closeOnBackdrop(lightbox);
+function enlarge(src, alt) {
+  const img = lightbox.querySelector('img');
+  img.src = src;
+  img.alt = alt;
+  lightbox.showModal();
+}
+
+// ---------- Shows ----------
+// Upcoming shows from D1 (added in the admin). Placeholder shows appear only when the API can't be
+// reached at all (a preview deployment without a database), so the page's styling can be checked.
+const PH_FLYER = '/images/shows/placeholder-flyer.svg';
+const PH_VENUE = '/images/shows/placeholder-venue.svg';
+const PLACEHOLDER_SHOWS = [
+  { slug: '2027-02-13-hard-luck-bar', date: '2027-02-13', title: 'Winter Warlords', venue: 'Hard Luck Bar', city: 'Toronto, ON',
+    address: '1606 Dundas St W, Toronto, ON', doors: '8:00 PM', price: '$15 advance / $20 door',
+    ticket_url: 'https://example.com/tickets', status: 'upcoming',
+    description: 'Placeholder show for styling. MANACLE headline a night of traditional heavy metal with three local bands.\n\nAll ages. Merch table open all night.',
+    bands: 'Manacle\nSample Band One\nSample Band Two\nSample Band Three', flyer_url: PH_FLYER, venue_image_url: PH_VENUE },
+  { slug: '2027-03-20-the-rivoli', date: '2027-03-20', title: null, venue: 'The Rivoli', city: 'Toronto, ON',
+    address: '334 Queen St W, Toronto, ON', doors: '7:30 PM', price: '$20', ticket_url: null, status: 'selling_fast',
+    description: 'Placeholder show for styling. A second date so the list shows more than one row.',
+    bands: 'Sample Headliner\nManacle\nSample Opener', flyer_url: PH_FLYER, venue_image_url: PH_VENUE },
+  { slug: '2027-04-18-keep-it-true-festival', date: '2027-04-18', title: 'Keep It True XXVII', venue: 'Keep It True Festival',
+    city: 'Lauda-Königshofen, Germany', address: 'Tauberhalle, Lauda-Königshofen, Germany', doors: '2:00 PM',
+    price: '€99 weekend pass', ticket_url: 'https://example.com/tickets', status: 'confirmed',
+    description: 'Placeholder show for styling. A festival date with a long bill.',
+    bands: 'Sample Festival Headliner\nSample Band Two\nManacle\nSample Band Four\nSample Band Five', flyer_url: PH_FLYER, venue_image_url: PH_VENUE },
+];
+const STATUS_LABELS = { selling_fast: 'Selling fast', sold_out: 'Sold out', cancelled: 'Cancelled' };
+let shows = null; // null until loaded
+let showsPromise = null;
+const showName = (s) => s.title || s.venue;
+const showDay = (d, opts) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', ...opts });
+const mapsUrl = (s) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([s.venue, s.address || s.city].join(', '))}`;
+
+function loadShows() {
+  showsPromise ??= getJSON('/api/shows').then((rows) => { shows = rows; }, () => { shows = PLACEHOLDER_SHOWS; });
+  return showsPromise;
+}
+
+function setFlyer(s) {
+  const zoom = $('show-flyer-zoom');
+  const img = $('show-flyer');
+  zoom.hidden = !s?.flyer_url;
+  if (!s?.flyer_url) return;
+  img.src = s.flyer_url;
+  img.alt = `${showName(s)} flyer`;
+  zoom.onclick = () => enlarge(s.flyer_url, img.alt);
+}
+
+function renderShowList() {
+  $('show-detail').hidden = true;
+  $('show-list-pane').hidden = false;
+  if (!shows.length) {
+    $('show-list').replaceChildren(el('li', { className: 'empty' },
+      el('p', { textContent: 'No shows announced right now.' }),
+      el('button', { type: 'button', className: 'btn primary', textContent: 'Get notified by email',
+        onclick: () => document.querySelector('[data-open-newsletter]').click() })));
+    setFlyer(null);
+    return;
+  }
+  $('show-list').replaceChildren(...shows.map((s) =>
+    el('li', {}, el('a', { href: `/shows/${s.slug}`, className: 'show-row', onmouseenter: () => setFlyer(s), onfocus: () => setFlyer(s),
+      onclick: (e) => navigate(e, `/shows/${s.slug}`) },
+    el('time', { className: 'show-date', dateTime: s.date },
+      el('span', { textContent: showDay(s.date, { month: 'short' }) }),
+      el('strong', { textContent: showDay(s.date, { day: 'numeric' }) }),
+      el('small', { textContent: showDay(s.date, { year: 'numeric' }) })),
+    el('span', { className: 'show-what' },
+      el('strong', { textContent: showName(s) }),
+      el('small', { textContent: [s.title ? s.venue : null, s.city].filter(Boolean).join(' · ') })),
+    STATUS_LABELS[s.status] ? el('span', { className: `show-status ${s.status}`, textContent: STATUS_LABELS[s.status] }) : null,
+    el('span', { className: 'show-arrow', ariaHidden: 'true', textContent: '→' })))));
+  setFlyer(shows[0]);
+}
+
+async function renderShowDetail(slug) {
+  $('show-list-pane').hidden = true;
+  const box = $('show-detail');
+  box.hidden = false;
+  let s = shows.find((x) => x.slug === slug);
+  if (!s) s = await getJSON(`/api/shows/${slug}`).catch(() => null); // a past show isn't in the upcoming list
+  const back = el('a', { href: '/shows', className: 'link-btn muted back', textContent: '← All shows', onclick: (e) => navigate(e, '/shows') });
+  if (!s) {
+    setFlyer(null);
+    box.replaceChildren(back, el('h2', { className: 'title', textContent: 'Show not found' }),
+      el('p', { className: 'muted', textContent: 'This show may have been moved or removed.' }));
+    return;
+  }
+  document.title = `${showName(s)} · ${showDay(s.date, { month: 'short', day: 'numeric', year: 'numeric' })} | MANACLE`;
+  setFlyer(s);
+  const bands = (s.bands ?? '').split('\n').map((b) => b.trim()).filter(Boolean);
+  const fact = (label, value) => (value ? el('div', {}, el('dt', { textContent: label }), el('dd', { textContent: value })) : null);
+  box.replaceChildren(...[
+    back,
+    el('p', { className: 'eyebrow', textContent: showDay(s.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }),
+    el('h2', { className: 'title', textContent: showName(s) }),
+    STATUS_LABELS[s.status] ? el('p', { className: `show-status ${s.status}`, textContent: STATUS_LABELS[s.status] }) : null,
+    el('dl', { className: 'facts' }, fact('Doors', s.doors), fact('Tickets', s.price), fact('City', s.city)),
+    s.ticket_url && s.status !== 'cancelled' && s.status !== 'sold_out'
+      ? el('a', { className: 'btn primary tickets', href: s.ticket_url, target: '_blank', rel: 'noopener', textContent: 'Get tickets ↗' }) : null,
+    el('section', { className: 'venue' },
+      el('h3', { className: 'eyebrow', textContent: 'Venue' }),
+      s.venue_image_url ? el('button', { type: 'button', className: 'zoom venue-photo', ariaLabel: `Enlarge photo of ${s.venue}`,
+        onclick: () => enlarge(s.venue_image_url, s.venue) }, el('img', { src: s.venue_image_url, alt: s.venue, loading: 'lazy' })) : null,
+      el('p', {}, el('strong', { textContent: s.venue }), s.address ? el('br') : null, s.address ?? ''),
+      el('a', { className: 'link-btn', href: mapsUrl(s), target: '_blank', rel: 'noopener', textContent: 'Open in Google Maps ↗' })),
+    bands.length ? el('section', {}, el('h3', { className: 'eyebrow', textContent: 'On the bill' }),
+      el('ol', { className: 'bill' }, ...bands.map((b) => el('li', { textContent: b })))) : null,
+    s.description ? el('section', { className: 'show-desc' }, el('h3', { className: 'eyebrow', textContent: 'About the show' }),
+      ...s.description.split(/\n\s*\n/).map((p) => el('p', { textContent: p }))) : null,
+  ].filter(Boolean));
+  box.scrollTop = 0;
+}
+
+async function renderShows() {
+  if (!shows) await loadShows();
+  const slug = /^\/shows\/([a-z0-9-]+)$/.exec(location.pathname)?.[1];
+  if (slug) await renderShowDetail(slug);
+  else renderShowList();
+}
+
+// ---------- Views (Music / Shows / Gallery / Shop / About) ----------
+// Path routes (/, /shows, /shows/<slug>, /gallery, /shop, /about) swap the stage in place: no reload,
+// and on desktop the page never scrolls. The Worker serves the same HTML for each path, with the
+// right view already shown.
+const VIEWS = ['music', 'shows', 'gallery', 'shop', 'about'];
+const TITLES = { music: 'MANACLE | Heavy Metal from Toronto', shows: 'Shows | MANACLE', gallery: 'Gallery | MANACLE',
+  shop: 'Shop | MANACLE', about: 'About | MANACLE' };
 function showView() {
-  const name = location.pathname.replace(/^\/|\/$/g, '') || 'music';
+  const name = location.pathname.split('/')[1] || 'music';
   const view = VIEWS.includes(name) ? name : 'music';
   document.title = TITLES[view];
+  if (view === 'shows') renderShows();
   for (const v of VIEWS) {
     $(`view-${v}`).hidden = v !== view;
     $(`side-${v}`).hidden = v !== view;
@@ -290,14 +422,13 @@ function showView() {
     else a.removeAttribute('aria-current');
   }
 }
-for (const a of document.querySelectorAll('a[data-view]')) {
-  a.addEventListener('click', (e) => {
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault();
-    if (a.pathname !== location.pathname) history.pushState(null, '', a.pathname);
-    showView();
-  });
+function navigate(e, path) {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  if (path !== location.pathname) history.pushState(null, '', path);
+  showView();
 }
+for (const a of document.querySelectorAll('a[data-view]')) a.addEventListener('click', (e) => navigate(e, a.pathname));
 addEventListener('popstate', showView);
 
 // External links dropdown: close on outside click, Escape or after picking a link.
@@ -321,7 +452,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && navToggle.getAttribute('aria-expanded') === 'true') { setNav(false); navToggle.focus(); }
 });
 for (const a of siteNav.querySelectorAll('a')) a.addEventListener('click', () => setNav(false));
-matchMedia('(max-width: 900px), (max-height: 560px)').addEventListener('change', (e) => { if (!e.matches) setNav(false); });
+matchMedia('(max-width: 1099px), (max-height: 560px)').addEventListener('change', (e) => { if (!e.matches) setNav(false); });
 
 // ---------- Gallery ----------
 // Add band photos to public/images/gallery/ and list them here; `album` drives the sidebar filter.
@@ -389,9 +520,46 @@ const fromRow = (r) => ({
   bandcamp_item: r.bandcamp_item_id ? { type: r.bandcamp_item_type, id: r.bandcamp_item_id } : null,
 });
 
-// The preview iframe is only built while the shop is on screen, so other pages never load Bandcamp.
+// Music products play through the site's own player when their tracks are hosted: an album is matched
+// to the release of the same title, a single to the album track of the same name.
+function productAudio(p) {
+  if (!p?.bandcamp_item) return null;
+  const key = slugify(p.title);
+  const release = releases.find((r) => slugify(r.title) === key);
+  if (release?.tracks.some(playable)) return { release, indexes: release.tracks.map((_, i) => i) };
+  for (const r of releases) {
+    const i = r.tracks.findIndex((t) => slugify(t.title) === key && playable(t));
+    if (i >= 0) return { release: r, indexes: [i] };
+  }
+  return null;
+}
+
+function syncProductTracks() {
+  const s = player.state;
+  for (const li of $('product-tracks').children) {
+    const active = s.release === li.release && s.index === li.index;
+    li.classList.toggle('is-active', active);
+    li.classList.toggle('is-playing', active && s.playing);
+  }
+}
+player.addEventListener('change', syncProductTracks);
+
+// The Bandcamp iframe is only built while the shop is on screen, so other pages never load Bandcamp.
 function renderProductPlayer() {
-  const frame = product && !$('view-shop').hidden ? bandcampPlayer(product, 'slim') : null;
+  const onShop = product && !$('view-shop').hidden;
+  const audio = onShop ? productAudio(product) : null;
+  $('product-tracks').hidden = !audio;
+  $('product-tracks').replaceChildren(...(audio ? audio.indexes.map((i) => {
+    const t = audio.release.tracks[i];
+    return el('li', { release: audio.release, index: i }, el('button', {
+      type: 'button', className: 'track', title: `Play ${t.title}`, onclick: () => player.play(audio.release, i) },
+    el('span', { className: 'num', textContent: String(audio.indexes.length === 1 ? 1 : i + 1).padStart(2, '0') }),
+    el('span', { className: 'eq', ariaHidden: 'true' }, el('i'), el('i'), el('i')),
+    el('span', { className: 'name', textContent: t.title }),
+    el('time', { textContent: mmss(t.duration_seconds) })));
+  }) : []));
+  syncProductTracks();
+  const frame = onShop && !audio ? bandcampPlayer(product, 'slim') : null;
   $('product-player').hidden = !frame;
   $('product-player-frame').replaceChildren(...(frame ? [frame] : []));
 }

@@ -15,5 +15,5 @@ export async function getPosts(env: Env, ctx: ExecutionContext): Promise<Respons
     alertAdmin(env, ctx, 'migration-missing', 'D1 migration 0004 has not been applied',
       'Run: npx wrangler d1 migrations apply DB --remote');
   }
-  return json(results, { headers: { 'cache-control': 'public, max-age=300' } });
+  return json(results, { headers: { 'cache-control': 'public, max-age=60' } });
 }
