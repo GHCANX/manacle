@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Admin | MANACLE</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <script type="module" src="/admin/admin.js"></script>
+</head>
+<body class="admin">
+  <header class="admin-top">
+    <a href="/" class="admin-brand"><img src="/images/logo-header.webp" alt="Manacle" width="160"></a>
+    <p class="eyebrow">Admin</p>
+    <p class="muted" id="who"></p>
+  </header>
+  <p class="admin-warn" id="warnings" hidden></p>
+
+  <nav class="admin-tabs" role="tablist" aria-label="Admin sections">
+    <button role="tab" aria-selected="true" data-tab="news">News</button>
+    <button role="tab" aria-selected="false" data-tab="newsletter">Newsletter</button>
+  </nav>
+
+  <!-- News -->
+  <section class="admin-panel" id="tab-news">
+    <form class="admin-form" id="post-form">
+      <h2 class="eyebrow">Add a news entry</h2>
+      <input type="hidden" name="id">
+      <div class="row">
+        <label>Date<input type="date" name="published_at" required></label>
+        <label class="grow">Title<input name="title" required maxlength="140"></label>
+      </div>
+      <label>Text <small>(optional, one or two lines)</small><textarea name="body" rows="2" maxlength="600"></textarea></label>
+      <div class="row">
+        <label class="grow">Link (where the entry goes)<input type="url" name="link_url" required maxlength="500" placeholder="https://"></label>
+        <label>Link label<input name="link_label" maxlength="60" placeholder="Read more"></label>
+      </div>
+      <div class="actions"><button class="btn primary" type="submit">Publish…</button><button class="btn" type="reset">Clear</button><p class="status" role="status"></p></div>
+    </form>
+    <ul class="admin-list" id="post-list"></ul>
+  </section>
+
+  <!-- Newsletter -->
+  <section class="admin-panel" id="tab-newsletter" hidden>
+    <form class="admin-form" id="newsletter-form">
+      <h2 class="eyebrow">Send a newsletter</h2>
+      <p class="muted" id="list-info"></p>
+      <div class="row">
+        <label class="grow">Mailgun template<select name="template" required><option value="">Loading templates…</option></select></label>
+        <button class="btn" type="button" id="nl-refresh" title="Reload the template list from Mailgun">Refresh list</button>
+      </div>
+      <label>Subject<input name="subject" required maxlength="150"></label>
+      <div class="actions">
+        <button class="btn" type="button" id="nl-preview">Preview</button>
+        <button class="btn" type="button" id="nl-test">Send me a test</button>
+        <button class="btn primary" type="submit">Send to subscribers…</button>
+        <p class="status" role="status"></p>
+      </div>
+    </form>
+    <iframe class="nl-preview" id="nl-frame" title="Newsletter preview" sandbox hidden></iframe>
+    <h2 class="eyebrow">Sent</h2>
+    <ul class="admin-list" id="newsletter-list"></ul>
+  </section>
+
+  <!-- Confirmation: a code is emailed to the admin address; typing it carries the action out. -->
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <form id="confirm-form" novalidate>
+      <header class="dialog-head">
+        <h2 class="eyebrow" id="confirm-title">Confirm</h2>
+        <button class="icon" type="button" data-close aria-label="Cancel">&times;</button>
+      </header>
+      <p id="confirm-summary"></p>
+      <p class="muted" id="confirm-sent"></p>
+      <label>6-digit code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="\d{6}" maxlength="7" required></label>
+      <div class="actions"><button class="btn primary" type="submit">Confirm</button><button class="btn" type="button" data-close>Cancel</button><p class="status" role="status"></p></div>
+    </form>
+  </dialog>
+</body>
+</html>

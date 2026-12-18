@@ -12,7 +12,7 @@ export type ValidationResult =
   | { ok: true; value: Inquiry }
   | { ok: false; errors: Record<string, string> };
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function validateInquiry(input: Record<string, unknown>): ValidationResult {
   const str = (k: string) => (typeof input[k] === 'string' ? (input[k] as string).trim() : '');

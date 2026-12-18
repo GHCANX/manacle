@@ -7,12 +7,28 @@ DELETE FROM tracks;
 DELETE FROM releases;
 DELETE FROM shows;
 
-INSERT INTO shows (date, venue, city, country, ticket_url, rsvp_url, status) VALUES
-  ('2026-11-14', 'Hard Luck Bar',         'Toronto, ON',       'Canada',         'https://ticketweb.ca',              NULL, 'upcoming'),
-  ('2026-11-28', 'Reggies Rock Club',     'Chicago, IL',       'USA',            'https://reggieslive.com',           NULL, 'upcoming'),
-  ('2026-12-05', 'Saint Vitus Bar',       'Brooklyn, NY',      'USA',            'https://dice.fm',                   NULL, 'selling_fast'),
-  ('2027-04-18', 'Keep It True Festival', 'Lauda-Königshofen', 'Germany',        'https://keep-it-true.de',           NULL, 'confirmed'),
-  ('2027-05-02', 'The Underworld',        'London',            'United Kingdom', 'https://theunderworldcamden.co.uk', NULL, 'upcoming');
+INSERT INTO shows (date, venue, city, country, ticket_url, rsvp_url, status, slug, title, address, doors, price, description, bands, flyer_url, venue_image_url) VALUES
+  ('2027-02-13', 'Hard Luck Bar',    'Toronto, ON',  'Canada', 'https://example.com/tickets', NULL, 'upcoming',
+   '2027-02-13-hard-luck-bar', 'Winter Warlords', '1606 Dundas St W, Toronto, ON', '8:00 PM', '$15 advance / $20 door',
+   'Placeholder show for styling. MANACLE headline a night of traditional heavy metal with three local bands.',
+   'Manacle
+Sample Band One
+Sample Band Two
+Sample Band Three', '/images/shows/placeholder-flyer.svg', '/images/shows/placeholder-venue.svg'),
+  ('2027-03-20', 'The Rivoli',       'Toronto, ON',  'Canada', NULL, NULL, 'selling_fast',
+   '2027-03-20-the-rivoli', NULL, '334 Queen St W, Toronto, ON', '7:30 PM', '$20',
+   'Placeholder show for styling. A second date so the list shows more than one row.',
+   'Sample Headliner
+Manacle
+Sample Opener', '/images/shows/placeholder-flyer.svg', '/images/shows/placeholder-venue.svg'),
+  ('2027-04-18', 'Keep It True Festival', 'Lauda-Königshofen', 'Germany', 'https://example.com/tickets', NULL, 'confirmed',
+   '2027-04-18-keep-it-true-festival', 'Keep It True XXVII', 'Tauberhalle, Lauda-Königshofen, Germany', '2:00 PM', '€99 weekend pass',
+   'Placeholder show for styling. A festival date with a long bill.',
+   'Sample Festival Headliner
+Sample Band Two
+Manacle
+Sample Band Four
+Sample Band Five', '/images/shows/placeholder-flyer.svg', '/images/shows/placeholder-venue.svg');
 
 INSERT INTO releases (id, title, release_year, cover_art_url, bandcamp_url, spotify_url, bandcamp_item_type, bandcamp_item_id) VALUES
   (1, 'Demonstration of Force', 2026, '/images/demonstration-of-force.webp', 'https://manacleheavymetal.bandcamp.com/album/demonstration-of-force', NULL, 'album', 3896481451),

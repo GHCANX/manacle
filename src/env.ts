@@ -17,5 +17,15 @@ export interface Env {
   // Contact-form captcha (src/turnstile.ts). Unset secret = submissions aren't checked.
   TURNSTILE_SITE_KEY?: string; // public, put on the widget in the served HTML
   TURNSTILE_SECRET_KEY?: string; // secret
+  // Admin area (/admin, /api/admin/*), behind Cloudflare Access (src/access.ts). Both unset = admin closed.
+  ACCESS_TEAM_DOMAIN?: string; // e.g. https://manacle.cloudflareaccess.com
+  ACCESS_AUD?: string; // the Access application's Audience (AUD) tag
+  ADMIN_EMAIL_DOMAIN?: string; // who may use the admin; default manacle.net
+  ADMIN_DEV_EMAIL?: string; // local dev only: treated as signed in on localhost
+  // Where admin confirmation codes are emailed (src/confirm.ts); default admin@manacle.net.
+  ADMIN_CODE_EMAIL?: string;
+  // Newsletter (src/newsletter.ts): the Mailgun mailing list signups join and newsletters go to.
+  MAILGUN_LIST_ADDRESS?: string; // e.g. news@mg.manacle.net
+  NEWSLETTER_FROM?: string; // default "MANACLE <news@MAILGUN_DOMAIN>"
 }
 

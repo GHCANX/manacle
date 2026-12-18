@@ -11,3 +11,6 @@ CONTACT_RECIPIENT_EMAIL= # example@example.com
 # These are Cloudflare's test keys, which always pass; the worker accepts them on localhost only.
 TURNSTILE_SITE_KEY= # 0x00000000000000000000AA
 TURNSTILE_SECRET_KEY= # 0x0000000000000000000000000000000AA
+# Admin (/admin): treated as signed in on localhost. Production uses Cloudflare Access (ACCESS_TEAM_DOMAIN, ACCESS_AUD).
+# ADMIN_DEV_EMAIL= # admin@manacle.net
+# MAILGUN_LIST_ADDRESS= # news@mg.example.com
