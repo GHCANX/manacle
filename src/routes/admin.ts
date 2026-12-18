@@ -1,4 +1,4 @@
-// /api/admin/*: news posts and newsletters. Every request has already passed checkAdmin()
+// /api/admin/*: news posts, shows and newsletters. Every request has already passed checkAdmin()
 // (src/access.ts). Every change also needs the code emailed by src/confirm.ts:
 //   POST /api/admin/confirm   {action, ...}  -> checks the request, emails a code, returns {id}
 //   POST /api/admin/execute   {id, code}     -> carries it out once the code matches
@@ -6,11 +6,21 @@ import { type ConfirmAction, finishConfirmation, startConfirmation } from '../co
 import type { Env } from '../env';
 import { json } from '../http';
 import { mailgunConfig } from '../mail/mailgun';
-import { getList, getTemplate, isTemplateName, listTemplates, MailgunError, sendTemplate, UNSUBSCRIBE_VAR } from '../newsletter';
+import { getList, getTemplate, isTemplateName, LIST_UNSUBSCRIBE_VAR, listTemplates, MailgunError, sendTemplate, UNSUBSCRIBE_VAR } from '../newsletter';
+import { cancelNewsletter, dailyLimit, newsletterFrom, runBatch, startNewsletter, torontoDay } from '../newsletter-batch';
+import { uploadMedia } from './media';
+import { SHOW_STATUSES, showSlug } from './shows';
 
 type Input = Record<string, unknown>;
 type Post = { published_at: string; title: string; body: string; link_url: string; link_label: string | null };
 type Newsletter = { template: string; subject: string };
+type ShowInput = {
+  date: string; title: string | null; venue: string; city: string; country: string; address: string | null;
+  doors: string | null; price: string | null; ticket_url: string | null; status: (typeof SHOW_STATUSES)[number];
+  description: string | null; bands: string | null; flyer_url: string | null; venue_image_url: string | null;
+};
+const SHOW_FIELDS = ['date', 'title', 'venue', 'city', 'country', 'address', 'doors', 'price', 'ticket_url', 'status',
+  'description', 'bands', 'flyer_url', 'venue_image_url'] as const;
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const isUrl = (v: string) => /^https?:\/\/[^\s]+$/i.test(v) || /^\/[^\s/][^\s]*$/.test(v);
@@ -31,11 +41,47 @@ export function validatePost(input: Input): { ok: true; value: Post } | { ok: fa
     : { ok: true, value: { published_at, title, body, link_url, link_label: link_label || null } };
 }
 
+export function validateShow(input: Input): { ok: true; value: ShowInput } | { ok: false; errors: Record<string, string> } {
+  const errors: Record<string, string> = {};
+  const v = Object.fromEntries(SHOW_FIELDS.map((k) => [k, str(input[k])])) as Record<(typeof SHOW_FIELDS)[number], string>;
+  v.bands = v.bands.replace(/\r\n?/g, '\n');
+  const limits: Partial<Record<(typeof SHOW_FIELDS)[number], number>> = {
+    title: 140, venue: 140, city: 80, country: 80, address: 200, doors: 40, price: 100, description: 2000, bands: 1000,
+  };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date) || Number.isNaN(Date.parse(v.date))) errors.date = 'Pick a date.';
+  if (!v.venue) errors.venue = 'Required.';
+  if (!v.city) errors.city = 'Required.';
+  if (!v.country) v.country = 'Canada';
+  for (const [k, max] of Object.entries(limits)) if (v[k as keyof typeof v].length > max!) errors[k] = `At most ${max} characters.`;
+  for (const k of ['ticket_url', 'flyer_url', 'venue_image_url'] as const) {
+    if (v[k] && (!isUrl(v[k]) || v[k].length > 500)) errors[k] = 'A full link (https://…) or an uploaded image.';
+  }
+  if (!v.status) v.status = 'upcoming';
+  if (!(SHOW_STATUSES as readonly string[]).includes(v.status)) errors.status = 'Pick a status.';
+  if (Object.keys(errors).length) return { ok: false, errors };
+  const orNull = (x: string) => x || null;
+  return { ok: true, value: {
+    date: v.date, title: orNull(v.title), venue: v.venue, city: v.city, country: v.country, address: orNull(v.address),
+    doors: orNull(v.doors), price: orNull(v.price), ticket_url: orNull(v.ticket_url), status: v.status as ShowInput['status'],
+    description: orNull(v.description), bands: orNull(v.bands), flyer_url: orNull(v.flyer_url), venue_image_url: orNull(v.venue_image_url),
+  } };
+}
+
+/** A slug no other show uses: date-venue, then date-venue-2, -3… */
+async function freeSlug(env: Env, date: string, venue: string, ownId: number | null): Promise<string> {
+  const base = showSlug(date, venue);
+  for (let n = 1; n < 50; n++) {
+    const slug = n === 1 ? base : `${base}-${n}`;
+    const row = await env.DB.prepare(`SELECT id FROM shows WHERE slug = ?`).bind(slug).first<{ id: number }>();
+    if (!row || row.id === ownId) return slug;
+  }
+  return `${base}-${Date.now()}`;
+}
+
 const idFrom = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v
   : typeof v === 'string' && /^\d{1,9}$/.test(v) ? Number(v) : null);
 
 const listAddress = (env: Env) => env.MAILGUN_LIST_ADDRESS?.trim() || null;
-const newsletterFrom = (env: Env, domain: string) => env.NEWSLETTER_FROM || `MANACLE <news@${domain}>`;
 
 function mailgunError(err: unknown): Response {
   if (err instanceof MailgunError) {
@@ -62,7 +108,8 @@ export async function adminApi(request: Request, env: Env, email: string, path: 
         list = { address: info.address, members: info.members_count ?? null };
       } catch { list = { address, members: null }; }
     }
-    return json({ email, mailgun: Boolean(mg), list, codeEmail: env.ADMIN_CODE_EMAIL || 'admin@manacle.net' });
+    return json({ email, mailgun: Boolean(mg), list, codeEmail: env.ADMIN_CODE_EMAIL || 'admin@manacle.net',
+      dailyLimit: dailyLimit(env), media: Boolean(env.MEDIA) });
   }
 
   if (resource === 'posts' && method === 'GET' && !name) {
@@ -70,9 +117,33 @@ export async function adminApi(request: Request, env: Env, email: string, path: 
     return json(results);
   }
 
+  if (resource === 'shows' && method === 'GET' && !name) {
+    const { results } = await env.DB.prepare(`SELECT * FROM shows ORDER BY date DESC, id DESC`).all();
+    return json(results);
+  }
+
+  // Uploading an image only stores it; it shows on the site once a confirmed show uses it.
+  if (resource === 'media' && method === 'POST' && !name) return uploadMedia(request, env, email);
+
   if (resource === 'newsletters' && method === 'GET' && !name) {
     const { results } = await env.DB.prepare(`SELECT * FROM newsletters ORDER BY id DESC LIMIT 100`).all();
-    return json(results);
+    const today = torontoDay();
+    const sentToday = (await env.DB.prepare(
+      `SELECT count(*) AS n FROM newsletter_recipients WHERE sent_on = ? AND status != 'pending'`).bind(today).first<{ n: number }>())?.n ?? 0;
+    return json({ newsletters: results, sentToday, dailyLimit: dailyLimit(env) });
+  }
+
+  // Sends whatever is left of today's allowance now, instead of waiting for the daily run.
+  // It only continues sends that were already confirmed with a code.
+  if (resource === 'newsletters' && name === 'run' && method === 'POST') {
+    if (!mg) return json({ error: 'Mailgun is not set up.' }, { status: 503 });
+    return json(await runBatch(env, mg));
+  }
+
+  // Stopping a send needs no code: it can only mean fewer emails go out.
+  if (resource === 'newsletters' && name && /^\d+$/.test(name) && path[2] === 'cancel' && method === 'POST') {
+    return (await cancelNewsletter(env, Number(name))) ? json({ ok: true, message: 'Stopped. Nobody else gets it.' })
+      : json({ error: 'That newsletter is not being sent.' }, { status: 409 });
   }
 
   if (resource === 'templates' && method === 'GET') {
@@ -82,7 +153,7 @@ export async function adminApi(request: Request, env: Env, email: string, path: 
       const tpl = decodeURIComponent(name);
       if (!isTemplateName(tpl)) return json({ error: 'Not a template name.' }, { status: 400 });
       const t = await getTemplate(mg, tpl);
-      return json({ ...t, hasUnsubscribe: t.html.includes(UNSUBSCRIBE_VAR) || t.html.includes('%unsubscribe_url%') });
+      return json({ ...t, hasUnsubscribe: t.html.includes(UNSUBSCRIBE_VAR), hasListUnsubscribe: t.html.includes(LIST_UNSUBSCRIBE_VAR) });
     } catch (err) { return mailgunError(err); }
   }
 
@@ -118,6 +189,19 @@ export async function adminApi(request: Request, env: Env, email: string, path: 
       if (!row) return json({ error: 'No such post.' }, { status: 404 });
       summary = `delete the news entry "${row.title}"`;
       payload = { id };
+    } else if (action === 'show-create' || action === 'show-update') {
+      const v = validateShow(input);
+      if (!v.ok) return json({ errors: v.errors }, { status: 422 });
+      const id = action === 'show-update' ? idFrom(input.id) : null;
+      if (action === 'show-update' && !id) return json({ error: 'Missing show id.' }, { status: 400 });
+      summary = `${action === 'show-create' ? 'add' : 'update'} the show on ${v.value.date} at ${v.value.venue}`;
+      payload = { id, show: v.value };
+    } else if (action === 'show-delete') {
+      const id = idFrom(input.id);
+      const row = id ? await env.DB.prepare(`SELECT date, venue FROM shows WHERE id = ?`).bind(id).first<{ date: string; venue: string }>() : null;
+      if (!row) return json({ error: 'No such show.' }, { status: 404 });
+      summary = `delete the show on ${row.date} at ${row.venue}`;
+      payload = { id };
     } else if (action === 'newsletter-send') {
       const template = str(input.template);
       const subject = str(input.subject);
@@ -125,7 +209,7 @@ export async function adminApi(request: Request, env: Env, email: string, path: 
       if (!subject || subject.length > 150) return json({ errors: { subject: 'A subject is required (150 characters at most).' } }, { status: 422 });
       const list = listAddress(env);
       if (!mg || !list) return json({ error: 'Set MAILGUN_LIST_ADDRESS (the Mailgun mailing list) before sending.' }, { status: 503 });
-      summary = `send the newsletter "${subject}" (template ${template}) to everyone on ${list}`;
+      summary = `send the newsletter "${subject}" (template ${template}) to everyone on ${list}, ${dailyLimit(env)} emails a day`;
       payload = { template, subject } satisfies Newsletter;
     } else {
       return json({ error: 'Unknown action.' }, { status: 400 });
@@ -155,15 +239,33 @@ export async function adminApi(request: Request, env: Env, email: string, path: 
       case 'post-delete':
         await env.DB.prepare(`DELETE FROM posts WHERE id = ?`).bind(p.id).run();
         return json({ ok: true, message: 'Deleted.' });
+      case 'show-create':
+      case 'show-update': {
+        const v = p.show as ShowInput;
+        const id = done.action === 'show-update' ? (p.id as number) : null;
+        const slug = await freeSlug(env, v.date, v.venue, id);
+        const values = [slug, ...SHOW_FIELDS.map((k) => v[k])];
+        const row = id
+          ? await env.DB.prepare(`UPDATE shows SET slug = ?, ${SHOW_FIELDS.map((k) => `${k} = ?`).join(', ')} WHERE id = ? RETURNING *`).bind(...values, id).first()
+          : await env.DB.prepare(`INSERT INTO shows (slug, ${SHOW_FIELDS.join(', ')}) VALUES (?, ${SHOW_FIELDS.map(() => '?').join(', ')}) RETURNING *`).bind(...values).first();
+        return row ? json({ ok: true, message: id ? 'Show updated.' : 'Show added. It shows on the site within a minute.', show: row })
+          : json({ error: 'That show no longer exists.' }, { status: 404 });
+      }
+      case 'show-delete':
+        await env.DB.prepare(`DELETE FROM shows WHERE id = ?`).bind(p.id).run();
+        return json({ ok: true, message: 'Show deleted.' });
       case 'newsletter-send': {
         const { template, subject } = p as Newsletter;
         const list = listAddress(env);
         if (!mg || !list) return json({ error: 'Mailgun or the mailing list is not set up.' }, { status: 503 });
         try {
-          const id = await sendTemplate(mg, newsletterFrom(env, mg.domain), list, template, subject, ['newsletter', `template-${template}`]);
-          await env.DB.prepare(`INSERT INTO newsletters (template, subject, list, sent_by, mailgun_id) VALUES (?, ?, ?, ?, ?)`)
-            .bind(template, subject, list, email, id).run();
-          return json({ ok: true, message: `Sent to ${list}. Mailgun delivers it to every subscribed member.` });
+          const started = await startNewsletter(env, mg, { template, subject, list, by: email });
+          if (!started.total) return json({ ok: true, message: 'Nobody is subscribed yet, so nothing was sent.' });
+          const batch = await runBatch(env, mg);
+          const days = Math.ceil(batch.remaining / batch.limit);
+          return json({ ok: true, batch, message: batch.error
+            ? `Saved for ${started.total} subscribers, but the first batch failed: ${batch.error}. It will be retried tomorrow, or use "Send today's batch now".`
+            : `Sending to ${started.total} subscribers: ${batch.sent} went out now${batch.remaining ? `, the other ${batch.remaining} over the next ${days} day${days === 1 ? '' : 's'} (${batch.limit} a day)` : ''}.` });
         } catch (err) { return mailgunError(err); }
       }
     }

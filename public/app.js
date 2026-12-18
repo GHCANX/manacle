@@ -286,8 +286,9 @@ function enlarge(src, alt) {
 }
 
 // ---------- Shows ----------
-// Upcoming shows from D1 (added in the admin). Placeholder shows appear only when the API can't be
-// reached at all (a preview deployment without a database), so the page's styling can be checked.
+// Upcoming shows from D1 (added in the admin). Placeholder shows appear when the API can't be
+// reached, and on preview/local hosts while there are no real shows, so the styling can be checked.
+// manacle.net itself never shows them.
 const PH_FLYER = '/images/shows/placeholder-flyer.svg';
 const PH_VENUE = '/images/shows/placeholder-venue.svg';
 const PLACEHOLDER_SHOWS = [
@@ -314,7 +315,10 @@ const showDay = (d, opts) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-U
 const mapsUrl = (s) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([s.venue, s.address || s.city].join(', '))}`;
 
 function loadShows() {
-  showsPromise ??= getJSON('/api/shows').then((rows) => { shows = rows; }, () => { shows = PLACEHOLDER_SHOWS; });
+  const preview = /\.pages\.dev$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
+  showsPromise ??= getJSON('/api/shows').then(
+    (rows) => { shows = rows.length || !preview ? rows : PLACEHOLDER_SHOWS; },
+    () => { shows = PLACEHOLDER_SHOWS; });
   return showsPromise;
 }
 

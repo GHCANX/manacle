@@ -27,15 +27,32 @@ CREATE TABLE IF NOT EXISTS admin_confirmations (
 CREATE INDEX IF NOT EXISTS idx_admin_confirmations_created ON admin_confirmations (created_at);
 
 -- Newsletters sent from /admin (the subscribers themselves live in the Mailgun mailing list).
+-- A send is spread over several days: each day at most NEWSLETTER_DAILY_LIMIT (default 50) emails go
+-- out, so the rest of the Mailgun quota stays free for the contact form and admin codes.
 CREATE TABLE IF NOT EXISTS newsletters (
-  id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  template    TEXT    NOT NULL,
-  subject     TEXT    NOT NULL,
-  list        TEXT    NOT NULL,
-  sent_at     TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  sent_by     TEXT    NOT NULL,
-  mailgun_id  TEXT
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  template     TEXT    NOT NULL,
+  subject      TEXT    NOT NULL,
+  list         TEXT    NOT NULL,
+  sent_at      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),  -- when the send was started
+  sent_by      TEXT    NOT NULL,
+  status       TEXT    NOT NULL DEFAULT 'sending' CHECK (status IN ('sending', 'sent', 'cancelled')),
+  total        INTEGER NOT NULL DEFAULT 0,
+  sent_count   INTEGER NOT NULL DEFAULT 0,
+  failed_count INTEGER NOT NULL DEFAULT 0,
+  completed_at TEXT
 );
+
+-- One row per address a newsletter goes to, taken from the mailing list when the send starts.
+CREATE TABLE IF NOT EXISTS newsletter_recipients (
+  newsletter_id INTEGER NOT NULL REFERENCES newsletters (id) ON DELETE CASCADE,
+  address       TEXT    NOT NULL,
+  status        TEXT    NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'sent', 'failed')),
+  sent_on       TEXT,                       -- Toronto calendar day (YYYY-MM-DD) it went out
+  mailgun_id    TEXT,
+  PRIMARY KEY (newsletter_id, address)
+);
+CREATE INDEX IF NOT EXISTS idx_newsletter_recipients_day ON newsletter_recipients (sent_on);
 
 -- The news entry the site used to show from its built-in list, so the feed looks the same.
 INSERT INTO posts (published_at, title, body, link_url, link_label)

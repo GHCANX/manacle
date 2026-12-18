@@ -1,4 +1,4 @@
-// Admin page (/admin): news posts and newsletters. Cloudflare Access signs you in before this page
+// Admin page (/admin): news posts, shows and newsletters. Cloudflare Access signs you in before this page
 // loads, and every change is confirmed with a code emailed to the admin address.
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => {
@@ -111,6 +111,74 @@ postForm.addEventListener('submit', async (e) => {
 });
 postForm.elements.namedItem('published_at').value = today();
 
+// ---------- Shows ----------
+const showForm = $('show-form');
+const SHOW_KEYS = ['id', 'date', 'title', 'status', 'venue', 'city', 'country', 'address', 'doors', 'price', 'ticket_url',
+  'description', 'bands', 'flyer_url', 'venue_image_url'];
+const imageFields = [...showForm.querySelectorAll('.image-field')];
+function setImage(field, url) {
+  field.querySelector('input[type=hidden]').value = url || '';
+  const img = field.querySelector('img');
+  img.hidden = !url;
+  if (url) img.src = url; else img.removeAttribute('src');
+  field.querySelector('[data-remove]').hidden = !url;
+}
+for (const field of imageFields) {
+  field.querySelector('[data-remove]').addEventListener('click', () => setImage(field, ''));
+  field.querySelector('input[type=file]').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    say(showForm, `Uploading ${file.name}…`);
+    const body = new FormData();
+    body.set('file', file);
+    try {
+      const res = await fetch('/api/admin/media', { method: 'POST', body });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Upload failed (${res.status})`);
+      setImage(field, data.url);
+      say(showForm, 'Uploaded. Save the show to use it.');
+    } catch (err) { say(showForm, err.message, true); }
+  });
+}
+showForm.addEventListener('reset', () => setTimeout(() => {
+  showForm.elements.namedItem('id').value = '';
+  for (const f of imageFields) setImage(f, '');
+  showForm.querySelector('h2').textContent = 'Add a show';
+}));
+const STATUS_LABEL = { upcoming: 'Upcoming', confirmed: 'Confirmed', selling_fast: 'Selling fast', sold_out: 'Sold out', cancelled: 'Cancelled' };
+async function loadShows() {
+  const shows = await api('shows');
+  const now = today();
+  $('show-list').replaceChildren(...(shows.length ? shows.map((s) => el('li', { className: s.date < now ? 'past' : '' },
+    el('div', {},
+      el('strong', { textContent: `${day(s.date)} · ${s.title || s.venue}` }),
+      el('small', { textContent: [s.title ? s.venue : null, s.city, STATUS_LABEL[s.status], s.date < now ? 'past' : null].filter(Boolean).join(' · ') })),
+    s.slug && el('a', { className: 'btn small', href: `/shows/${s.slug}`, target: '_blank', rel: 'noopener', textContent: 'View' }),
+    el('button', { className: 'btn small', type: 'button', textContent: 'Edit', onclick: () => {
+      for (const k of SHOW_KEYS) {
+        const input = showForm.elements.namedItem(k);
+        if (input) input.value = s[k] ?? '';
+      }
+      for (const f of imageFields) setImage(f, s[f.dataset.field]);
+      showForm.querySelector('h2').textContent = 'Edit show';
+      showForm.scrollIntoView({ behavior: 'smooth' });
+    } }),
+    el('button', { className: 'btn small', type: 'button', textContent: 'Delete…', onclick: async () => {
+      const r = await confirmAction({ action: 'show-delete', id: s.id }, showForm);
+      if (r) { say(showForm, r.message); loadShows(); }
+    } }))) : [el('li', { className: 'muted', textContent: 'No shows yet. The public Shows page lists "No upcoming shows" until you add one.' })]));
+}
+showForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const data = formData(showForm);
+  const r = await confirmAction({ ...data, action: data.id ? 'show-update' : 'show-create' }, showForm);
+  if (!r) return;
+  showForm.reset();
+  say(showForm, r.message);
+  loadShows();
+});
+
 // ---------- Newsletter ----------
 const nlForm = $('newsletter-form');
 const templateSelect = nlForm.elements.namedItem('template');
@@ -135,7 +203,9 @@ templateSelect.addEventListener('change', async () => {
     const t = await loadTemplate(templateSelect.value);
     const subject = nlForm.elements.namedItem('subject');
     if (t.subject && !subject.value) subject.value = t.subject;
-    say(nlForm, t.hasUnsubscribe ? '' : 'This template has no unsubscribe link. Add %mailing_list_unsubscribe_url% to it in Mailgun before sending.', !t.hasUnsubscribe);
+    say(nlForm, t.hasUnsubscribe ? ''
+      : t.hasListUnsubscribe ? 'This template uses %mailing_list_unsubscribe_url%, which only works for list-wide sends. Change it to %unsubscribe_url% in Mailgun.'
+      : 'This template has no unsubscribe link. Add a link to %unsubscribe_url% in Mailgun before sending.', !t.hasUnsubscribe);
   } catch (err) { say(nlForm, err.message, true); }
 });
 $('nl-refresh').addEventListener('click', loadTemplates);
@@ -169,12 +239,29 @@ nlForm.addEventListener('submit', async (e) => {
   $('nl-frame').hidden = true;
   loadNewsletters();
 });
+const NL_STATUS = { sending: 'Sending', sent: 'Sent', cancelled: 'Stopped' };
 async function loadNewsletters() {
-  const list = await api('newsletters');
-  $('newsletter-list').replaceChildren(...list.map((n) => el('li', {},
+  const { newsletters, sentToday, dailyLimit } = await api('newsletters');
+  const sending = newsletters.some((n) => n.status === 'sending');
+  $('nl-quota').textContent = `${sentToday} of ${dailyLimit} newsletter emails sent today (Toronto time). The rest go out automatically each morning.`;
+  $('nl-run').hidden = !sending || sentToday >= dailyLimit;
+  $('newsletter-list').replaceChildren(...newsletters.map((n) => el('li', {},
     el('div', {}, el('strong', { textContent: n.subject }),
-      el('small', { textContent: `${day(n.sent_at)} · template ${n.template} · to ${n.list} · by ${n.sent_by}` })))));
+      el('small', { textContent: `${NL_STATUS[n.status] ?? n.status}: ${n.sent_count} of ${n.total} sent · started ${day(n.sent_at)} by ${n.sent_by} · template ${n.template}` })),
+    n.status === 'sending' && el('button', { className: 'btn small', type: 'button', textContent: 'Stop', onclick: async () => {
+      try { const r = await api(`newsletters/${n.id}/cancel`, { method: 'POST' }); say(nlForm, r.message); } catch (err) { say(nlForm, err.message, true); }
+      loadNewsletters();
+    } }))));
 }
+$('nl-run').addEventListener('click', async () => {
+  const status = $('nl-run-status');
+  status.textContent = 'Sending…';
+  try {
+    const r = await api('newsletters/run', { method: 'POST' });
+    status.textContent = r.error || `Sent ${r.sent} now. ${r.remaining} still waiting.`;
+  } catch (err) { status.textContent = err.message; }
+  loadNewsletters();
+});
 
 // ---------- Start ----------
 (async () => {
@@ -182,11 +269,12 @@ async function loadNewsletters() {
     const me = await api('me');
     $('who').textContent = `Signed in as ${me.email}`;
     $('list-info').textContent = me.list
-      ? `Goes to the Mailgun list ${me.list.address}${me.list.members != null ? ` (${me.list.members} members)` : ''}. Confirmation codes go to ${me.codeEmail}.`
+      ? `Goes to the Mailgun list ${me.list.address}${me.list.members != null ? ` (${me.list.members} members)` : ''}, at most ${me.dailyLimit} emails a day. Confirmation codes go to ${me.codeEmail}.`
       : '';
     const warnings = [
       !me.mailgun && 'Mailgun is not set up: confirmation codes and newsletters cannot be sent.',
       me.mailgun && !me.list && 'Set MAILGUN_LIST_ADDRESS to your Mailgun mailing list before sending newsletters.',
+      !me.media && 'Image uploads are off: the MEDIA bucket is not bound.',
     ].filter(Boolean);
     $('warnings').textContent = warnings.join(' ');
     $('warnings').hidden = !warnings.length;
@@ -195,7 +283,7 @@ async function loadNewsletters() {
     $('warnings').hidden = false;
     return;
   }
-  await Promise.all([loadPosts(), loadNewsletters(), loadTemplates()]).catch((err) => {
+  await Promise.all([loadPosts(), loadShows(), loadNewsletters(), loadTemplates()]).catch((err) => {
     $('warnings').textContent = err.message;
     $('warnings').hidden = false;
   });

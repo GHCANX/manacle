@@ -32,3 +32,12 @@ body.admin { overflow: auto; height: auto; max-width: 1000px; margin: 0 auto; pa
 #confirm-summary { margin: 0; }
 #confirm-sent { margin: 0; font-size: .85rem; }
 #confirm input[name=code] { font: 600 1.4rem ui-monospace, monospace; letter-spacing: .3em; }
+
+.admin-list li.past { opacity: .6; }
+.admin-list a.btn { text-decoration: none; }
+.admin-form .images { align-items: start; }
+.image-field { display: grid; gap: 8px; justify-items: start; flex: 1 1 220px; padding: 10px; border: 1px dashed var(--line-2); }
+.image-field > span { font: 600 .72rem var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--ash); }
+.image-field img { max-width: 100%; max-height: 220px; object-fit: contain; background: #050507; }
+.image-field img[hidden], .image-field [hidden] { display: none; }
+.image-field label.btn { cursor: pointer; }

@@ -6,6 +6,9 @@ import { json } from './http';
 import { checkAdmin } from './access';
 import { type PageMeta, pageFor, rewritePage, showSlugFor, trailingSlashRedirect } from './pages';
 import { adminApi } from './routes/admin';
+import { getMedia } from './routes/media';
+import { maybeRunNewsletter } from './newsletter-batch';
+import { mailgunConfig } from './mail/mailgun';
 import { audioKey, getAudio, getAudioIndex } from './routes/audio';
 import { postInquiry } from './routes/inquiries';
 import { getReleases } from './routes/releases';
@@ -73,6 +76,10 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
 
   if (pathname.startsWith('/audio/') && (method === 'GET' || method === 'HEAD')) {
     return getAudio(request, env, audioKey(pathname));
+  }
+
+  if (pathname.startsWith('/media/') && (method === 'GET' || method === 'HEAD')) {
+    return getMedia(request, env, pathname.slice('/media/'.length));
   }
 
   if (GONE.has(pathname)) {
@@ -145,6 +152,12 @@ export default {
       });
     }
     const isHtml = response.headers.get('content-type')?.includes('text/html');
+    // A page visit also sends the day's newsletter batch when one is waiting (src/newsletter-batch.ts).
+    if (isHtml && env.DB) {
+      ctx.waitUntil(maybeRunNewsletter(env, mailgunConfig(env)).then((r) => {
+        if (r?.error) alertAdmin(env, ctx, 'api-error', 'Newsletter batch failed', new Error(r.error));
+      }, (err) => console.error('Newsletter batch failed', err)));
+    }
     if (isHtml && env.TURNSTILE_SITE_KEY) response = injectSiteKey(response, env.TURNSTILE_SITE_KEY);
     const res = new Response(response.body, response);
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.headers.set(k, v);
