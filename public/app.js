@@ -344,7 +344,7 @@ function renderShowList() {
     return;
   }
   $('show-list').replaceChildren(...shows.map((s) =>
-    el('li', {}, el('a', { href: `/shows/${s.slug}`, className: 'show-row', onmouseenter: () => setFlyer(s), onfocus: () => setFlyer(s),
+    el('li', { className: 'show-item', onmouseenter: () => setFlyer(s) }, el('a', { href: `/shows/${s.slug}`, className: 'show-row', onfocus: () => setFlyer(s),
       onclick: (e) => navigate(e, `/shows/${s.slug}`) },
     el('time', { className: 'show-date', dateTime: s.date },
       el('span', { textContent: showDay(s.date, { month: 'short' }) }),
@@ -354,8 +354,16 @@ function renderShowList() {
       el('strong', { textContent: showName(s) }),
       el('small', { textContent: [s.title ? s.venue : null, s.city].filter(Boolean).join(' · ') })),
     STATUS_LABELS[s.status] ? el('span', { className: `show-status ${s.status}`, textContent: STATUS_LABELS[s.status] }) : null,
-    el('span', { className: 'show-arrow', ariaHidden: 'true', textContent: '→' })))));
+    el('span', { className: 'show-arrow', ariaHidden: 'true', textContent: '→' })),
+    ticketsButton(s, 'small'))));
   setFlyer(shows[0]);
+}
+
+// "Get tickets" for a show that has a ticket link and isn't sold out or cancelled; otherwise nothing.
+function ticketsButton(s, size = '') {
+  if (!s.ticket_url || s.status === 'cancelled' || s.status === 'sold_out') return null;
+  return el('a', { className: `btn primary tickets ${size}`.trim(), href: s.ticket_url, target: '_blank', rel: 'noopener',
+    textContent: 'Get tickets ↗', ariaLabel: `Get tickets for ${showName(s)} (opens in a new tab)` });
 }
 
 async function renderShowDetail(slug) {
@@ -374,15 +382,13 @@ async function renderShowDetail(slug) {
   document.title = `${showName(s)} · ${showDay(s.date, { month: 'short', day: 'numeric', year: 'numeric' })} | MANACLE`;
   setFlyer(s);
   const bands = (s.bands ?? '').split('\n').map((b) => b.trim()).filter(Boolean);
-  const fact = (label, value) => (value ? el('div', {}, el('dt', { textContent: label }), el('dd', { textContent: value })) : null);
   box.replaceChildren(...[
     back,
     el('p', { className: 'eyebrow', textContent: showDay(s.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }),
     el('h2', { className: 'title', textContent: showName(s) }),
     STATUS_LABELS[s.status] ? el('p', { className: `show-status ${s.status}`, textContent: STATUS_LABELS[s.status] }) : null,
-    el('dl', { className: 'facts' }, fact('Doors', s.doors), fact('Tickets', s.price), fact('City', s.city)),
-    s.ticket_url && s.status !== 'cancelled' && s.status !== 'sold_out'
-      ? el('a', { className: 'btn primary tickets', href: s.ticket_url, target: '_blank', rel: 'noopener', textContent: 'Get tickets ↗' }) : null,
+    s.doors ? el('p', { className: 'doors', textContent: `Doors ${s.doors}` }) : null,
+    ticketsButton(s),
     el('section', { className: 'venue' },
       el('h3', { className: 'eyebrow', textContent: 'Venue' }),
       s.venue_image_url ? el('button', { type: 'button', className: 'zoom venue-photo', ariaLabel: `Enlarge photo of ${s.venue}`,
@@ -390,7 +396,7 @@ async function renderShowDetail(slug) {
       el('p', {}, el('strong', { textContent: s.venue }), s.address ? el('br') : null, s.address ?? ''),
       el('a', { className: 'link-btn', href: mapsUrl(s), target: '_blank', rel: 'noopener', textContent: 'Open in Google Maps ↗' })),
     bands.length ? el('section', {}, el('h3', { className: 'eyebrow', textContent: 'On the bill' }),
-      el('ol', { className: 'bill' }, ...bands.map((b) => el('li', { textContent: b })))) : null,
+      el('ul', { className: 'bill' }, ...bands.map((b) => el('li', { textContent: b })))) : null,
     s.description ? el('section', { className: 'show-desc' }, el('h3', { className: 'eyebrow', textContent: 'About the show' }),
       ...s.description.split(/\n\s*\n/).map((p) => el('p', { textContent: p }))) : null,
   ].filter(Boolean));
@@ -418,7 +424,8 @@ function showView() {
   if (view === 'shows') renderShows();
   for (const v of VIEWS) {
     $(`view-${v}`).hidden = v !== view;
-    $(`side-${v}`).hidden = v !== view;
+    const side = $(`side-${v}`); // Shows has no sidebar: its view spans the full width
+    if (side) side.hidden = v !== view;
   }
   renderProductPlayer();
   for (const a of document.querySelectorAll('.views [data-view]')) {
