@@ -388,7 +388,8 @@ body.dock-open .app { padding-bottom: calc(var(--dock-h) + 2 * var(--gap)); tran
 .show-head .tickets { flex: none; margin-bottom: .3em; }
 .show-detail .show-line { margin: 0; font: 600 .78rem/1.5 var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--bone); }
 .show-detail .show-line + .show-line { margin-top: -8px; }
-.show-line .link-btn { font-size: inherit; letter-spacing: inherit; white-space: nowrap; }
+.show-line .map-link { color: inherit; text-decoration: underline; text-decoration-color: var(--ember); text-underline-offset: 4px; }
+.show-line .map-link:hover, .show-line .map-link:focus-visible { color: #fff; }
 
 .zoom { all: unset; cursor: zoom-in; display: block; box-sizing: border-box; }
 .zoom[hidden] { display: none; }

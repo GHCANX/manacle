@@ -304,8 +304,8 @@ switches views in place. Shows come from D1 `shows` (migration `0006` adds addre
 and a flyer). Placeholder shows are drawn when `/api/shows` can't be reached, and on `*.pages.dev`/localhost
 while there are no real shows, so the styling can be checked; manacle.net never shows them.
 
-**Press kit:** put the photos in `press-kit/`. The build zips them into `/downloads/manacle-press-kit.zip` and shows
-the Gallery's download link; with an empty folder the link stays hidden.
+**Press kit:** put the photos in `press-kit/`. The build zips them into `/downloads/manacle-press-kit.zip`, which the
+Gallery links to. With an empty folder the zip holds a short "coming soon" note, so the link always works.
 
 ## Admin (`/admin`): news, shows and newsletters
 
