@@ -114,7 +114,7 @@ postForm.elements.namedItem('published_at').value = today();
 // ---------- Shows ----------
 const showForm = $('show-form');
 const SHOW_KEYS = ['id', 'date', 'title', 'status', 'venue', 'city', 'country', 'address', 'doors', 'price', 'ticket_url',
-  'description', 'bands', 'flyer_url'];
+  'flyer_url'];
 const imageFields = [...showForm.querySelectorAll('.image-field')];
 function setImage(field, url) {
   field.querySelector('input[type=hidden]').value = url || '';

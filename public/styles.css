@@ -377,11 +377,6 @@ body.dock-open .app { padding-bottom: calc(var(--dock-h) + 2 * var(--gap)); tran
 .show-detail .back, .show-detail .tickets, .show-detail .show-status { align-self: flex-start; }
 .show-detail section { display: grid; gap: 8px; }
 .show-detail section p { margin: 0; color: #cfcdd8; }
-/* The bill reads as one line: BAND · BAND · BAND, wrapping only when it must. */
-.bill { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; column-gap: .6em; row-gap: 2px;
-  font: italic 600 1.05rem/1.35 var(--serif); text-transform: uppercase; }
-.bill li { white-space: nowrap; }
-.bill li + li::before { content: "·"; margin-right: .6em; color: var(--ember); font-style: normal; }
 /* Title with "Get tickets" beside it; then date, doors and location, all in the same small caps. */
 .show-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 18px; flex-wrap: wrap; }
 .show-head .title { flex: 1 1 260px; }
@@ -398,6 +393,9 @@ body.dock-open .app { padding-bottom: calc(var(--dock-h) + 2 * var(--gap)); tran
 .app:has(#view-shows:not([hidden])) { grid-template-areas: "top top" "stage stage" "bar bar"; }
 .app:has(#view-shows:not([hidden])) .side { display: none; }
 @media (min-width: 901px) and (min-height: 561px) { .stage.shows { grid-template-columns: minmax(0, 1fr) minmax(320px, 1.6fr); } }
+/* No flyer (it's optional): the list or show details take the whole panel. */
+.stage.shows.no-flyer { grid-template-columns: minmax(0, 1fr); }
+.stage.shows.no-flyer .cover { display: none; }
 /* The flyer keeps its own shape and always fits inside the panel. */
 .shows .cover { align-items: flex-start; }
 .shows .cover .zoom { display: flex; max-width: 100%; height: 100%; }
