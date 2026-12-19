@@ -315,9 +315,10 @@ Gallery links to. With an empty folder the zip holds a short "coming soon" note,
   `ACCESS_AUD` (the application's Audience tag). Without both, the admin answers 503.
 - **Shows:** add, edit or delete shows. Flyers are uploaded to the R2 bucket `manacle-media`
   (binding `MEDIA`, served at `/media/shows/…`). A show's URL is `/shows/<date>-<venue>`.
-- **Every change is confirmed by email:** publishing, editing or deleting a news entry or a show, and sending a newsletter,
-  first emails a 6-digit code to `ADMIN_CODE_EMAIL` (default `admin@manacle.net`). The action runs only when that
-  code is typed in the dialog within 10 minutes (5 tries; `src/confirm.ts`).
+- **News entries and shows save straight away** (deleting asks "are you sure?" first).
+- **Sending a newsletter is confirmed by email:** it first emails a 6-digit code to `ADMIN_CODE_EMAIL`
+  (default `admin@manacle.net`). The send starts only when that code is typed in the dialog within 10 minutes
+  (5 tries; `src/confirm.ts`).
 - **Newsletters are Mailgun templates.** Create them in Mailgun (Send → Templates) on `mg.manacle.net`. The admin
   lists them, previews the active version, sends you a test, and sends to the members of `MAILGUN_LIST_ADDRESS`.
   Each template must contain a link to `%unsubscribe_url%` (Mailgun replaces it with the reader's own link;
