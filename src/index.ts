@@ -101,11 +101,16 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
     try {
       const show = await findShow(env, slug);
       if (show) {
-        const date = new Date(`${show.date}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
+        // Every show field is optional, so each part is left out when empty.
+        const date = show.date
+          ? new Date(`${show.date}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' })
+          : 'Date TBA';
+        const name = show.title || (show.venue ? `MANACLE at ${show.venue}` : 'MANACLE live');
+        const where = [show.venue, show.city].filter(Boolean).join(', ');
         meta = {
           path: pathname,
-          title: `${show.title || `MANACLE at ${show.venue}`} · ${date} | MANACLE`,
-          description: `${date} at ${show.venue}, ${show.city}.${show.price ? ` ${show.price}.` : ''}`,
+          title: `${name} · ${date} | MANACLE`,
+          description: `${date}${where ? ` at ${where}` : ''}.${show.price ? ` ${show.price}.` : ''}`,
           image: show.flyer_url && !show.flyer_url.endsWith('.svg') ? new URL(show.flyer_url, canonical).toString() : undefined,
         };
       } else status = 404;

@@ -147,7 +147,7 @@ describe('admin confirmations', () => {
     const show = { date: '2027-05-01', venue: 'The Rivoli', city: 'Toronto', bands: 'Manacle\r\nOther Band', price: '$20', flyer_url: '/media/shows/x.png' };
     let { id } = await (await call(e, 'confirm', { action: 'show-create', ...show })).json() as { id: string };
     let res = await (await call(e, 'execute', { id, code: lastCode() })).json() as { show: { id: number; slug: string; bands: string; country: string; status: string } };
-    expect(res.show).toMatchObject({ slug: '2027-05-01-the-rivoli', bands: 'Manacle\nOther Band', country: 'Canada', status: 'upcoming' });
+    expect(res.show).toMatchObject({ slug: '2027-05-01-the-rivoli', bands: 'Manacle\nOther Band', country: '', status: 'upcoming' });
     // A second show the same night at the same venue gets its own slug.
     ({ id } = await (await call(e, 'confirm', { action: 'show-create', ...show })).json() as { id: string });
     const second = await (await call(e, 'execute', { id, code: lastCode() })).json() as { show: { id: number; slug: string } };
@@ -160,9 +160,19 @@ describe('admin confirmations', () => {
     expect((await (await call(e, 'shows')).json() as unknown[]).length).toBe(1);
   });
 
-  it('rejects a show without a venue before emailing a code', async () => {
-    const res = await call(env(), 'confirm', { action: 'show-create', date: '2027-05-01', city: 'Toronto' });
-    expect(res.status).toBe(422);
+  it('accepts a show with any field left out, and lists it as upcoming without a date', async () => {
+    const e = env();
+    const { id } = await (await call(e, 'confirm', { action: 'show-create', title: 'Secret show' })).json() as { id: string };
+    const res = await (await call(e, 'execute', { id, code: lastCode() })).json() as { show: { slug: string; date: string; venue: string } };
+    expect(res.show).toMatchObject({ slug: 'tba-show', date: '', venue: '' });
+    const { getShows } = await import('../src/routes/shows');
+    const upcoming = await (await getShows(new Request('https://manacle.net/api/shows'), e)).json() as { title: string }[];
+    expect(upcoming.map((s) => s.title)).toEqual(['Secret show']);
+  });
+
+  it('rejects an empty show or a bad date before emailing a code', async () => {
+    expect((await call(env(), 'confirm', { action: 'show-create', country: 'Canada', status: 'upcoming' })).status).toBe(422);
+    expect((await call(env(), 'confirm', { action: 'show-create', date: '2027-13-45' })).status).toBe(422);
     expect(sent).toHaveLength(0);
   });
 

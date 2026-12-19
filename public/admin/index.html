@@ -47,29 +47,30 @@
   <section class="admin-panel" id="tab-shows" hidden>
     <form class="admin-form" id="show-form">
       <h2 class="eyebrow">Add a show</h2>
+      <p class="muted">Every field is optional: fill in what you know and update the show later.</p>
       <input type="hidden" name="id">
       <div class="row">
-        <label>Date<input type="date" name="date" required></label>
-        <label class="grow">Event name <small>(optional)</small><input name="title" maxlength="140" placeholder="Winter Warlords"></label>
+        <label>Date<input type="date" name="date"></label>
+        <label class="grow">Event name<input name="title" maxlength="140" placeholder="Winter Warlords"></label>
         <label>Status<select name="status">
           <option value="upcoming">Upcoming</option><option value="confirmed">Confirmed</option>
           <option value="selling_fast">Selling fast</option><option value="sold_out">Sold out</option><option value="cancelled">Cancelled</option>
         </select></label>
       </div>
       <div class="row">
-        <label class="grow">Venue<input name="venue" required maxlength="140"></label>
-        <label>City<input name="city" required maxlength="80" value="Toronto"></label>
+        <label class="grow">Venue<input name="venue" maxlength="140"></label>
+        <label>City<input name="city" maxlength="80" value="Toronto"></label>
         <label>Country<input name="country" maxlength="80" value="Canada"></label>
       </div>
       <label>Venue address <small>(used for the Google Maps link)</small><input name="address" maxlength="200" placeholder="123 Queen St W, Toronto, ON"></label>
       <div class="row">
         <label>Doors<input name="doors" maxlength="40" placeholder="7:00 PM"></label>
         <label class="grow">Ticket price<input name="price" maxlength="100" placeholder="$15 advance / $20 door"></label>
-        <label class="grow">Ticket link <small>(optional)</small><input type="url" name="ticket_url" maxlength="500" placeholder="https://"></label>
+        <label class="grow">Ticket link<input type="url" name="ticket_url" maxlength="500" placeholder="https://"></label>
       </div>
       <div class="row images">
         <div class="image-field" data-field="flyer_url">
-          <span>Flyer <small>(optional)</small></span>
+          <span>Flyer</span>
           <img alt="" hidden>
           <input type="hidden" name="flyer_url">
           <label class="btn small">Upload…<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden></label>

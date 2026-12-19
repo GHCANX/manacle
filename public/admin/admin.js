@@ -6,7 +6,7 @@ const el = (tag, props = {}, ...children) => {
   node.append(...children.filter((c) => c != null && c !== false));
   return node;
 };
-const day = (d) => (d.length === 4 ? d : new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' }));
+const day = (d) => (!d ? 'Date TBA' : d.length === 4 ? d : new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' }));
 const today = () => new Date().toISOString().slice(0, 10);
 
 async function api(path, { method = 'GET', body } = {}) {
@@ -150,10 +150,10 @@ const STATUS_LABEL = { upcoming: 'Upcoming', confirmed: 'Confirmed', selling_fas
 async function loadShows() {
   const shows = await api('shows');
   const now = today();
-  $('show-list').replaceChildren(...(shows.length ? shows.map((s) => el('li', { className: s.date < now ? 'past' : '' },
+  $('show-list').replaceChildren(...(shows.length ? shows.map((s) => el('li', { className: s.date && s.date < now ? 'past' : '' },
     el('div', {},
-      el('strong', { textContent: `${day(s.date)} · ${s.title || s.venue}` }),
-      el('small', { textContent: [s.title ? s.venue : null, s.city, STATUS_LABEL[s.status], s.date < now ? 'past' : null].filter(Boolean).join(' · ') })),
+      el('strong', { textContent: `${day(s.date)} · ${s.title || s.venue || 'Untitled show'}` }),
+      el('small', { textContent: [s.title ? s.venue : null, s.city, STATUS_LABEL[s.status], s.date && s.date < now ? 'past' : null].filter(Boolean).join(' · ') })),
     s.slug && el('a', { className: 'btn small', href: `/shows/${s.slug}`, target: '_blank', rel: 'noopener', textContent: 'View' }),
     el('button', { className: 'btn small', type: 'button', textContent: 'Edit', onclick: () => {
       for (const k of SHOW_KEYS) {

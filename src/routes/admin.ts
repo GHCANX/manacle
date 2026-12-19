@@ -9,7 +9,7 @@ import { mailgunConfig } from '../mail/mailgun';
 import { getList, getTemplate, isTemplateName, LIST_UNSUBSCRIBE_VAR, listTemplates, MailgunError, sendTemplate, UNSUBSCRIBE_VAR } from '../newsletter';
 import { cancelNewsletter, dailyLimit, newsletterFrom, runBatch, startNewsletter, torontoDay } from '../newsletter-batch';
 import { uploadMedia } from './media';
-import { SHOW_STATUSES, showSlug } from './shows';
+import { describeShow, SHOW_STATUSES, showSlug } from './shows';
 
 type Input = Record<string, unknown>;
 type Post = { published_at: string; title: string; body: string; link_url: string; link_label: string | null };
@@ -48,10 +48,9 @@ export function validateShow(input: Input): { ok: true; value: ShowInput } | { o
   const limits: Partial<Record<(typeof SHOW_FIELDS)[number], number>> = {
     title: 140, venue: 140, city: 80, country: 80, address: 200, doors: 40, price: 100, description: 2000, bands: 1000,
   };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date) || Number.isNaN(Date.parse(v.date))) errors.date = 'Pick a date.';
-  if (!v.venue) errors.venue = 'Required.';
-  if (!v.city) errors.city = 'Required.';
-  if (!v.country) v.country = 'Canada';
+  // Every field is optional. date, venue, city and country are NOT NULL columns, so "not given" is ''.
+  if (v.date && (!/^\d{4}-\d{2}-\d{2}$/.test(v.date) || Number.isNaN(Date.parse(v.date)))) errors.date = 'Pick a valid date, or leave it empty.';
+  if (!SHOW_FIELDS.some((k) => k !== 'status' && k !== 'country' && v[k])) errors.form = 'Fill in at least one field.';
   for (const [k, max] of Object.entries(limits)) if (v[k as keyof typeof v].length > max!) errors[k] = `At most ${max} characters.`;
   for (const k of ['ticket_url', 'flyer_url', 'venue_image_url'] as const) {
     if (v[k] && (!isUrl(v[k]) || v[k].length > 500)) errors[k] = 'A full link (https://…) or an uploaded image.';
@@ -118,7 +117,7 @@ export async function adminApi(request: Request, env: Env, email: string, path: 
   }
 
   if (resource === 'shows' && method === 'GET' && !name) {
-    const { results } = await env.DB.prepare(`SELECT * FROM shows ORDER BY date DESC, id DESC`).all();
+    const { results } = await env.DB.prepare(`SELECT * FROM shows ORDER BY date = '' DESC, date DESC, id DESC`).all();
     return json(results);
   }
 
@@ -194,13 +193,13 @@ export async function adminApi(request: Request, env: Env, email: string, path: 
       if (!v.ok) return json({ errors: v.errors }, { status: 422 });
       const id = action === 'show-update' ? idFrom(input.id) : null;
       if (action === 'show-update' && !id) return json({ error: 'Missing show id.' }, { status: 400 });
-      summary = `${action === 'show-create' ? 'add' : 'update'} the show on ${v.value.date} at ${v.value.venue}`;
+      summary = `${action === 'show-create' ? 'add' : 'update'} the show ${describeShow(v.value)}`;
       payload = { id, show: v.value };
     } else if (action === 'show-delete') {
       const id = idFrom(input.id);
-      const row = id ? await env.DB.prepare(`SELECT date, venue FROM shows WHERE id = ?`).bind(id).first<{ date: string; venue: string }>() : null;
+      const row = id ? await env.DB.prepare(`SELECT date, title, venue FROM shows WHERE id = ?`).bind(id).first<{ date: string; title: string | null; venue: string }>() : null;
       if (!row) return json({ error: 'No such show.' }, { status: 404 });
-      summary = `delete the show on ${row.date} at ${row.venue}`;
+      summary = `delete the show ${describeShow(row)}`;
       payload = { id };
     } else if (action === 'newsletter-send') {
       const template = str(input.template);
