@@ -39,6 +39,11 @@ describe('checkAdmin', () => {
     const { fetcher, sign } = await setup();
     expect(await checkAdmin(req(await sign(good)), env(), fetcher, NOW)).toEqual({ ok: true, email: 'admin@manacle.net' });
   });
+  it('accepts the team domain without https:// (as set in the dashboard)', async () => {
+    const { fetcher, sign } = await setup();
+    const e = env({ ACCESS_TEAM_DOMAIN: 'manacle.cloudflareaccess.com/' });
+    expect(await checkAdmin(req(await sign(good)), e, fetcher, NOW)).toEqual({ ok: true, email: 'admin@manacle.net' });
+  });
   it('reads the CF_Authorization cookie too', async () => {
     const { fetcher, sign } = await setup();
     const r = new Request('https://manacle.net/admin', { headers: { cookie: `x=1; CF_Authorization=${await sign(good)}` } });

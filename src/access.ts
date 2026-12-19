@@ -53,7 +53,9 @@ export function allowedEmail(email: string | undefined, domain = DEFAULT_DOMAIN)
 export async function checkAdmin(request: Request, env: Env, fetcher: typeof fetch = fetch, now = Date.now()): Promise<AdminCheck> {
   const host = new URL(request.url).hostname;
   if (env.ADMIN_DEV_EMAIL && LOCAL_HOSTS.has(host)) return { ok: true, email: env.ADMIN_DEV_EMAIL };
-  const team = env.ACCESS_TEAM_DOMAIN?.replace(/\/+$/, '');
+  // Accept "team.cloudflareaccess.com" as well as "https://team.cloudflareaccess.com".
+  const raw = env.ACCESS_TEAM_DOMAIN?.trim().replace(/\/+$/, '');
+  const team = raw ? (/^https?:\/\//i.test(raw) ? raw : `https://${raw}`) : undefined;
   if (!team || !env.ACCESS_AUD) return { ok: false, status: 503, error: 'The admin is not set up yet.' };
 
   const token = accessToken(request);
