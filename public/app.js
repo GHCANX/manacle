@@ -309,8 +309,9 @@ const PLACEHOLDER_SHOWS = [
 const STATUS_LABELS = { sold_out: 'Sold out', cancelled: 'Cancelled' };
 let shows = null; // null until loaded
 let showsPromise = null;
-const showName = (s) => s.title || s.venue;
-const showDay = (d, opts) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', ...opts });
+const showName = (s) => s.title || s.venue || 'MANACLE live';
+// Every show field is optional: a show without a date reads "TBA".
+const showDay = (d, opts, tba = 'TBA') => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', ...opts }) : tba);
 // Venue, street address (or city when there's none) and country, without repeating a part already in the address.
 const fullAddress = (s) => [s.venue, s.address || s.city, s.country]
   .filter((part, i, all) => part && !all.slice(0, i).some((p) => p && p.toLowerCase().includes(part.toLowerCase()))).join(', ');
@@ -351,9 +352,9 @@ function renderShowList() {
     el('li', { className: 'show-item', onmouseenter: () => s.flyer_url && setFlyer(s) }, el('a', { href: `/shows/${s.slug}`, className: 'show-row', onfocus: () => s.flyer_url && setFlyer(s),
       onclick: (e) => navigate(e, `/shows/${s.slug}`) },
     el('time', { className: 'show-date', dateTime: s.date },
-      el('span', { textContent: showDay(s.date, { month: 'short' }) }),
+      el('span', { textContent: showDay(s.date, { month: 'short' }, 'Date') }),
       el('strong', { textContent: showDay(s.date, { day: 'numeric' }) }),
-      el('small', { textContent: showDay(s.date, { year: 'numeric' }) })),
+      el('small', { textContent: showDay(s.date, { year: 'numeric' }, '') })),
     el('span', { className: 'show-what' },
       el('strong', { textContent: showName(s) }),
       el('small', { textContent: [s.title ? s.venue : null, s.city].filter(Boolean).join(' · ') })),
@@ -383,17 +384,17 @@ async function renderShowDetail(slug) {
       el('p', { className: 'muted', textContent: 'This show may have been moved or removed.' }));
     return;
   }
-  document.title = `${showName(s)} · ${showDay(s.date, { month: 'short', day: 'numeric', year: 'numeric' })} | MANACLE`;
+  document.title = `${showName(s)} · ${showDay(s.date, { month: 'short', day: 'numeric', year: 'numeric' }, 'Date TBA')} | MANACLE`;
   setFlyer(s);
   const line = (cls, ...children) => el('p', { className: `show-line ${cls}` }, ...children);
   box.replaceChildren(...[
     back,
     el('div', { className: 'show-head' }, el('h2', { className: 'title', textContent: showName(s) }), ticketsButton(s)),
     STATUS_LABELS[s.status] ? el('p', { className: `show-status ${s.status}`, textContent: STATUS_LABELS[s.status] }) : null,
-    line('date', el('time', { dateTime: s.date, textContent: showDay(s.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }),
+    line('date', el('time', { dateTime: s.date, textContent: showDay(s.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }, 'Date TBA') }),
       s.doors ? ` · Doors ${s.doors}` : ''),
-    line('where', el('a', { className: 'map-link', href: mapsUrl(s), target: '_blank', rel: 'noopener', title: 'Open in Google Maps',
-      textContent: `${fullAddress(s)} ↗` })),
+    fullAddress(s) ? line('where', el('a', { className: 'map-link', href: mapsUrl(s), target: '_blank', rel: 'noopener', title: 'Open in Google Maps',
+      textContent: `${fullAddress(s)} ↗` })) : null,
   ].filter(Boolean));
   box.scrollTop = 0;
 }
