@@ -291,17 +291,17 @@ function enlarge(src, alt) {
 // manacle.net itself never shows them.
 const PH_FLYER = '/images/shows/placeholder-flyer.svg';
 const PLACEHOLDER_SHOWS = [
-  { slug: '2027-02-13-hard-luck-bar', date: '2027-02-13', title: 'Winter Warlords', venue: 'Hard Luck Bar', city: 'Toronto, ON',
+  { slug: '2027-02-13-hard-luck-bar', date: '2027-02-13', title: 'Winter Warlords', venue: 'Hard Luck Bar', city: 'Toronto, ON', country: 'Canada',
     address: '1606 Dundas St W, Toronto, ON', doors: '8:00 PM', price: '$15 advance / $20 door',
     ticket_url: 'https://example.com/tickets', status: 'upcoming',
     description: 'Placeholder show for styling. MANACLE headline a night of traditional heavy metal with three local bands.\n\nAll ages. Merch table open all night.',
     bands: 'Manacle\nSample Band One\nSample Band Two\nSample Band Three', flyer_url: PH_FLYER },
-  { slug: '2027-03-20-the-rivoli', date: '2027-03-20', title: null, venue: 'The Rivoli', city: 'Toronto, ON',
+  { slug: '2027-03-20-the-rivoli', date: '2027-03-20', title: null, venue: 'The Rivoli', city: 'Toronto, ON', country: 'Canada',
     address: '334 Queen St W, Toronto, ON', doors: '7:30 PM', price: '$20', ticket_url: null, status: 'selling_fast',
     description: 'Placeholder show for styling. A second date so the list shows more than one row.',
     bands: 'Sample Headliner\nManacle\nSample Opener', flyer_url: PH_FLYER },
   { slug: '2027-04-18-keep-it-true-festival', date: '2027-04-18', title: 'Keep It True XXVII', venue: 'Keep It True Festival',
-    city: 'Lauda-Königshofen, Germany', address: 'Tauberhalle, Lauda-Königshofen, Germany', doors: '2:00 PM',
+    city: 'Lauda-Königshofen', country: 'Germany', address: 'Tauberhalle, Lauda-Königshofen, Germany', doors: '2:00 PM',
     price: '€99 weekend pass', ticket_url: 'https://example.com/tickets', status: 'confirmed',
     description: 'Placeholder show for styling. A festival date with a long bill.',
     bands: 'Sample Festival Headliner\nSample Band Two\nManacle\nSample Band Four\nSample Band Five', flyer_url: PH_FLYER },
@@ -311,7 +311,10 @@ let shows = null; // null until loaded
 let showsPromise = null;
 const showName = (s) => s.title || s.venue;
 const showDay = (d, opts) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', ...opts });
-const mapsUrl = (s) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([s.venue, s.address || s.city].join(', '))}`;
+// Venue, street address (or city when there's none) and country, without repeating a part already in the address.
+const fullAddress = (s) => [s.venue, s.address || s.city, s.country]
+  .filter((part, i, all) => part && !all.slice(0, i).some((p) => p && p.toLowerCase().includes(part.toLowerCase()))).join(', ');
+const mapsUrl = (s) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress(s))}`;
 
 function loadShows() {
   const preview = /\.pages\.dev$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
@@ -386,13 +389,13 @@ async function renderShowDetail(slug) {
     back,
     el('div', { className: 'show-head' }, el('h2', { className: 'title', textContent: showName(s) }), ticketsButton(s)),
     STATUS_LABELS[s.status] ? el('p', { className: `show-status ${s.status}`, textContent: STATUS_LABELS[s.status] }) : null,
-    line('date', el('time', { dateTime: s.date, textContent: showDay(s.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) })),
-    s.doors ? line('doors', `Doors ${s.doors}`) : null,
-    line('where', `${s.venue}${s.address ? `, ${s.address}` : s.city ? `, ${s.city}` : ''}`, ' ',
-      el('a', { className: 'link-btn', href: mapsUrl(s), target: '_blank', rel: 'noopener', textContent: 'Map ↗' })),
+    line('date', el('time', { dateTime: s.date, textContent: showDay(s.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }),
+      s.doors ? ` · Doors ${s.doors}` : ''),
+    line('where', el('a', { className: 'map-link', href: mapsUrl(s), target: '_blank', rel: 'noopener', title: 'Open in Google Maps',
+      textContent: `${fullAddress(s)} ↗` })),
     bands.length ? el('section', {}, el('h3', { className: 'eyebrow', textContent: 'On the bill' }),
       el('ul', { className: 'bill' }, ...bands.map((b) => el('li', { textContent: b })))) : null,
-    s.description ? el('section', { className: 'show-desc' }, el('h3', { className: 'eyebrow', textContent: 'About the show' }),
+    s.description ? el('section', { className: 'show-desc' }, el('h3', { className: 'eyebrow', textContent: 'About' }),
       ...s.description.split(/\n\s*\n/).map((p) => el('p', { textContent: p }))) : null,
   ].filter(Boolean));
   box.scrollTop = 0;
