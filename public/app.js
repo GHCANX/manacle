@@ -410,7 +410,7 @@ async function renderShows() {
 // and on desktop the page never scrolls. The Worker serves the same HTML for each path, with the
 // right view already shown.
 const VIEWS = ['music', 'shows', 'gallery', 'shop', 'about'];
-const TITLES = { music: 'MANACLE | Heavy Metal from Toronto', shows: 'Shows | MANACLE', gallery: 'Gallery | MANACLE',
+const TITLES = { music: 'MANACLE | Toronto Heavy Metal', shows: 'Shows | MANACLE', gallery: 'Gallery | MANACLE',
   shop: 'Shop | MANACLE', about: 'About | MANACLE' };
 function showView() {
   const name = location.pathname.split('/')[1] || 'music';
