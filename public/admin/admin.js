@@ -1,5 +1,6 @@
 // Admin page (/admin): news posts, shows and newsletters. Cloudflare Access signs you in before this page
-// loads, and every change is confirmed with a code emailed to the admin address.
+// loads. News entries and shows save directly; sending a newsletter is confirmed with a code emailed to the
+// admin address.
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
@@ -67,6 +68,17 @@ async function confirmAction(request, form) {
     dialog.addEventListener('close', () => { if (pending) { pending.resolve(null); pending = null; } }, { once: true });
   });
 }
+// saveAction(request, form): news posts and shows are saved straight away, no code needed.
+// Resolves with the server's result, or null if it failed (the error is shown on the form).
+async function saveAction(request, form) {
+  if (requesting) return null;
+  requesting = true;
+  const buttons = [...form.querySelectorAll('button')].filter((b) => !b.disabled);
+  for (const b of buttons) b.disabled = true;
+  say(form, 'Saving…');
+  try { return await api('save', { method: 'POST', body: request }); } catch (err) { say(form, err.message, true); return null; }
+  finally { requesting = false; for (const b of buttons) b.disabled = false; }
+}
 confirmForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!pending) return;
@@ -104,14 +116,15 @@ async function loadPosts() {
       postForm.scrollIntoView({ behavior: 'smooth' });
     } }),
     el('button', { className: 'btn small', type: 'button', textContent: 'Delete…', onclick: async () => {
-      const r = await confirmAction({ action: 'post-delete', id: p.id }, postForm);
+      if (!window.confirm(`Delete the news entry "${p.title}"? This can't be undone.`)) return;
+      const r = await saveAction({ action: 'post-delete', id: p.id }, postForm);
       if (r) { say(postForm, r.message); loadPosts(); }
     } }))));
 }
 postForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const data = formData(postForm);
-  const r = await confirmAction({ ...data, action: data.id ? 'post-update' : 'post-create' }, postForm);
+  const r = await saveAction({ ...data, action: data.id ? 'post-update' : 'post-create' }, postForm);
   if (!r) return;
   postForm.reset();
   say(postForm, r.message);
@@ -173,14 +186,15 @@ async function loadShows() {
       showForm.scrollIntoView({ behavior: 'smooth' });
     } }),
     el('button', { className: 'btn small', type: 'button', textContent: 'Delete…', onclick: async () => {
-      const r = await confirmAction({ action: 'show-delete', id: s.id }, showForm);
+      if (!window.confirm(`Delete the show "${day(s.date)} · ${s.title || s.venue || 'Untitled show'}"? This can't be undone.`)) return;
+      const r = await saveAction({ action: 'show-delete', id: s.id }, showForm);
       if (r) { say(showForm, r.message); loadShows(); }
     } }))) : [el('li', { className: 'muted', textContent: 'No shows yet. The public Shows page lists "No upcoming shows" until you add one.' })]));
 }
 showForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const data = formData(showForm);
-  const r = await confirmAction({ ...data, action: data.id ? 'show-update' : 'show-create' }, showForm);
+  const r = await saveAction({ ...data, action: data.id ? 'show-update' : 'show-create' }, showForm);
   if (!r) return;
   showForm.reset();
   say(showForm, r.message);

@@ -6,7 +6,7 @@ import { mailgunConfig } from '../src/mail/mailgun';
 import { adminApi } from '../src/routes/admin';
 import { testD1 } from './helpers/d1';
 
-// Every change from /admin needs the code emailed to the admin address.
+// News posts and shows save directly; sending a newsletter needs the code emailed to the admin address.
 
 const ADMIN = 'bob@manacle.net';
 let sent: { url: string; form: FormData }[];
@@ -20,6 +20,7 @@ const call = (e: Env, path: string, body?: object, method = body ? 'POST' : 'GET
   adminApi(new Request(`https://manacle.net/api/admin/${path}`, { method, body: body && JSON.stringify(body), headers: { 'content-type': 'application/json' } }),
     e, ADMIN, path.split('/'));
 const lastCode = () => /code is (\d{6})/.exec(String(sent.at(-1)!.form.get('text')))![1];
+const nl = { action: 'newsletter-send', template: 'winter', subject: 'Winter news' };
 const post = { published_at: '2026-12-18', title: 'New site', body: 'Shows and more', link_url: 'https://manacle.net/shows' };
 
 beforeEach(() => {
@@ -47,24 +48,39 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('admin confirmations', () => {
-  it('publishes a post only after the emailed code is entered', async () => {
+  it('saves news posts directly, without a code', async () => {
     const e = env();
-    const start = await (await call(e, 'confirm', { action: 'post-create', ...post })).json() as { id: string; sentTo: string };
+    const res = await call(e, 'save', { action: 'post-create', ...post });
+    expect(res.status).toBe(200);
+    expect(sent).toHaveLength(0);
+    const posts = await (await call(e, 'posts')).json() as { id: number; title: string }[];
+    const created = posts.find((p) => p.title === 'New site')!;
+    expect(created).toBeTruthy();
+    expect((await call(e, 'save', { action: 'post-update', id: created.id, ...post, title: 'Newer site' })).status).toBe(200);
+    expect((await call(e, 'save', { action: 'post-delete', id: created.id })).status).toBe(200);
+    const after = await (await call(e, 'posts')).json() as { title: string }[];
+    expect(after.map((p) => p.title)).not.toContain('Newer site');
+    // Codes are only for newsletters, and a newsletter can't skip its code.
+    expect((await call(e, 'confirm', { action: 'post-create', ...post })).status).toBe(400);
+    expect((await call(e, 'save', nl)).status).toBe(400);
+    expect(sent).toHaveLength(0);
+  });
+
+  it('sends a newsletter only after the emailed code is entered', async () => {
+    const e = env();
+    const start = await (await call(e, 'confirm', nl)).json() as { id: string; sentTo: string };
     expect(start.sentTo).toBe('admin@manacle.net');
     expect(sent[0].form.get('to')).toBe('admin@manacle.net');
-    expect(await (await call(e, 'posts')).json()).toEqual([expect.objectContaining({ title: 'Demonstration of Force out now' })]);
-
-    const done = await call(e, 'execute', { id: start.id, code: lastCode() });
-    expect(done.status).toBe(200);
-    const posts = await (await call(e, 'posts')).json() as { title: string }[];
-    expect(posts.map((p) => p.title)).toContain('New site');
+    const code = lastCode();
+    expect((await call(e, 'execute', { id: start.id, code })).status).toBe(200);
+    expect(sent.at(-1)!.form.get('template')).toBe('winter');
     // The code is used up.
-    expect((await call(e, 'execute', { id: start.id, code: lastCode() })).status).toBe(410);
+    expect((await call(e, 'execute', { id: start.id, code })).status).toBe(410);
   });
 
   it('refuses wrong codes and gives up after the last try', async () => {
     const e = env();
-    const { id } = await (await call(e, 'confirm', { action: 'post-create', ...post })).json() as { id: string };
+    const { id } = await (await call(e, 'confirm', nl)).json() as { id: string };
     const wrong = lastCode() === '000000' ? '111111' : '000000';
     for (let i = 1; i < MAX_ATTEMPTS; i++) expect((await call(e, 'execute', { id, code: wrong })).status).toBe(403);
     expect((await call(e, 'execute', { id, code: wrong })).status).toBe(410);
@@ -73,22 +89,18 @@ describe('admin confirmations', () => {
 
   it('emails one code when the same request arrives twice at once', async () => {
     const e = env();
-    const [a, b] = await Promise.all([
-      call(e, 'confirm', { action: 'post-create', ...post }),
-      call(e, 'confirm', { action: 'post-create', ...post }),
-    ]);
+    const [a, b] = await Promise.all([call(e, 'confirm', nl), call(e, 'confirm', nl)]);
     const ra = await a.json() as { id: string };
     const rb = await b.json() as { id: string };
     expect(sent).toHaveLength(1);
     expect(rb.id).toBe(ra.id);
-    expect((await call(e, 'execute', { id: ra.id, code: lastCode() })).status).toBe(200);
     // A different request still gets its own code.
-    await call(e, 'confirm', { action: 'post-create', ...post, title: 'Another' });
+    await call(e, 'confirm', { ...nl, subject: 'Another' });
     expect(sent).toHaveLength(2);
   });
 
   it('validates a post before emailing a code', async () => {
-    const res = await call(env(), 'confirm', { action: 'post-create', ...post, link_url: 'not a link' });
+    const res = await call(env(), 'save', { action: 'post-create', ...post, link_url: 'not a link' });
     expect(res.status).toBe(422);
     expect(sent).toHaveLength(0);
   });
@@ -158,44 +170,39 @@ describe('admin confirmations', () => {
     expect(await runBatch(e, mailgunConfig(e)!)).toMatchObject({ sent: 0, remaining: 0 });
   });
 
-  it('adds, edits and deletes a show with codes', async () => {
+  it('adds, edits and deletes a show without codes', async () => {
     const e = env();
     const show = { date: '2027-05-01', venue: 'The Rivoli', city: 'Toronto', bands: 'Manacle\r\nOther Band', price: '$20', flyer_url: '/media/shows/x.png' };
-    let { id } = await (await call(e, 'confirm', { action: 'show-create', ...show })).json() as { id: string };
-    let res = await (await call(e, 'execute', { id, code: lastCode() })).json() as { show: { id: number; slug: string; bands: string; country: string; status: string } };
+    let res = await (await call(e, 'save', { action: 'show-create', ...show })).json() as { show: { id: number; slug: string; bands: string; country: string; status: string } };
     expect(res.show).toMatchObject({ slug: '2027-05-01-the-rivoli', bands: 'Manacle\nOther Band', country: '', status: 'upcoming' });
     // A second show the same night at the same venue gets its own slug.
-    ({ id } = await (await call(e, 'confirm', { action: 'show-create', ...show })).json() as { id: string });
-    const second = await (await call(e, 'execute', { id, code: lastCode() })).json() as { show: { id: number; slug: string } };
+    const second = await (await call(e, 'save', { action: 'show-create', ...show })).json() as { show: { id: number; slug: string } };
     expect(second.show.slug).toBe('2027-05-01-the-rivoli-2');
-    ({ id } = await (await call(e, 'confirm', { action: 'show-update', id: res.show.id, ...show, venue: 'Lee\'s Palace' })).json() as { id: string });
-    res = await (await call(e, 'execute', { id, code: lastCode() })).json() as typeof res;
+    res = await (await call(e, 'save', { action: 'show-update', id: res.show.id, ...show, venue: 'Lee\'s Palace' })).json() as typeof res;
     expect(res.show.slug).toBe('2027-05-01-lee-s-palace');
-    ({ id } = await (await call(e, 'confirm', { action: 'show-delete', id: second.show.id })).json() as { id: string });
-    await call(e, 'execute', { id, code: lastCode() });
+    expect((await call(e, 'save', { action: 'show-delete', id: second.show.id })).status).toBe(200);
     expect((await (await call(e, 'shows')).json() as unknown[]).length).toBe(1);
+    expect(sent).toHaveLength(0);
   });
 
   it('accepts a show with any field left out, and lists it as upcoming without a date', async () => {
     const e = env();
-    const { id } = await (await call(e, 'confirm', { action: 'show-create', title: 'Secret show' })).json() as { id: string };
-    const res = await (await call(e, 'execute', { id, code: lastCode() })).json() as { show: { slug: string; date: string; venue: string } };
+    const res = await (await call(e, 'save', { action: 'show-create', title: 'Secret show' })).json() as { show: { slug: string; date: string; venue: string } };
     expect(res.show).toMatchObject({ slug: 'tba-show', date: '', venue: '' });
     const { getShows } = await import('../src/routes/shows');
     const upcoming = await (await getShows(new Request('https://manacle.net/api/shows'), e)).json() as { title: string }[];
     expect(upcoming.map((s) => s.title)).toEqual(['Secret show']);
   });
 
-  it('rejects an empty show or a bad date before emailing a code', async () => {
-    expect((await call(env(), 'confirm', { action: 'show-create', country: 'Canada', status: 'upcoming' })).status).toBe(422);
-    expect((await call(env(), 'confirm', { action: 'show-create', date: '2027-13-45' })).status).toBe(422);
-    expect(sent).toHaveLength(0);
+  it('rejects an empty show or a bad date', async () => {
+    expect((await call(env(), 'save', { action: 'show-create', country: 'Canada', status: 'upcoming' })).status).toBe(422);
+    expect((await call(env(), 'save', { action: 'show-create', date: '2027-13-45' })).status).toBe(422);
   });
 
   it('limits how many codes can be requested', async () => {
     const e = env();
-    for (let i = 0; i < 5; i++) expect((await call(e, 'confirm', { action: 'post-create', ...post, title: `Post ${i}` })).status).toBe(200);
-    expect((await call(e, 'confirm', { action: 'post-create', ...post, title: 'Post 5' })).status).toBe(429);
+    for (let i = 0; i < 5; i++) expect((await call(e, 'confirm', { ...nl, subject: `News ${i}` })).status).toBe(200);
+    expect((await call(e, 'confirm', { ...nl, subject: 'News 5' })).status).toBe(429);
   });
 
   it('sends a test only to the signed-in admin, without a code', async () => {

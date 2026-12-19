@@ -1,4 +1,4 @@
-// Second check for every change made from /admin: the request is parked in D1 and a 6-digit code is
+// Second check before a newsletter goes out from /admin: the request is parked in D1 and a 6-digit code is
 // emailed to the admin address (ADMIN_CODE_EMAIL, default admin@manacle.net). Only the right code,
 // typed within 10 minutes and in at most 5 tries, carries the action out. Codes are stored hashed.
 import type { Env } from './env';

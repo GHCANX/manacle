@@ -1,7 +1,9 @@
 // /api/admin/*: news posts, shows and newsletters. Every request has already passed checkAdmin()
-// (src/access.ts). Every change also needs the code emailed by src/confirm.ts:
-//   POST /api/admin/confirm   {action, ...}  -> checks the request, emails a code, returns {id}
-//   POST /api/admin/execute   {id, code}     -> carries it out once the code matches
+// (src/access.ts). News posts and shows are changed with
+//   POST /api/admin/save      {action, ...}  -> checks the request and carries it out
+// Sending a newsletter also needs the code emailed by src/confirm.ts:
+//   POST /api/admin/confirm   {action: 'newsletter-send', ...}  -> emails a code, returns {id}
+//   POST /api/admin/execute   {id, code}     -> sends once the code matches
 import { type ConfirmAction, finishConfirmation, startConfirmation } from '../confirm';
 import type { Env } from '../env';
 import { json } from '../http';
@@ -169,7 +171,59 @@ export async function adminApi(request: Request, env: Env, email: string, path: 
     } catch (err) { return mailgunError(err); }
   }
 
-  if (resource === 'confirm' && method === 'POST') {
+  // Carries out an action: news posts and shows straight away (POST /api/admin/save), newsletters
+  // only after the emailed code (POST /api/admin/execute).
+  const perform = async (action: ConfirmAction, p: Record<string, unknown>): Promise<Response> => {
+    switch (action) {
+      case 'post-create': {
+        const v = p.post as Post;
+        const row = await env.DB.prepare(`INSERT INTO posts (published_at, title, body, link_url, link_label) VALUES (?, ?, ?, ?, ?) RETURNING *`)
+          .bind(v.published_at, v.title, v.body, v.link_url, v.link_label).first();
+        return json({ ok: true, message: 'Published. It shows on the site within a minute.', post: row });
+      }
+      case 'post-update': {
+        const v = p.post as Post;
+        const row = await env.DB.prepare(`UPDATE posts SET published_at = ?, title = ?, body = ?, link_url = ?, link_label = ? WHERE id = ? RETURNING *`)
+          .bind(v.published_at, v.title, v.body, v.link_url, v.link_label, p.id).first();
+        return row ? json({ ok: true, message: 'Updated.', post: row }) : json({ error: 'That post no longer exists.' }, { status: 404 });
+      }
+      case 'post-delete':
+        await env.DB.prepare(`DELETE FROM posts WHERE id = ?`).bind(p.id).run();
+        return json({ ok: true, message: 'Deleted.' });
+      case 'show-create':
+      case 'show-update': {
+        const v = p.show as ShowInput;
+        const id = action === 'show-update' ? (p.id as number) : null;
+        const slug = await freeSlug(env, v.date, v.venue, id);
+        const values = [slug, ...SHOW_FIELDS.map((k) => v[k])];
+        const row = id
+          ? await env.DB.prepare(`UPDATE shows SET slug = ?, ${SHOW_FIELDS.map((k) => `${k} = ?`).join(', ')} WHERE id = ? RETURNING *`).bind(...values, id).first()
+          : await env.DB.prepare(`INSERT INTO shows (slug, ${SHOW_FIELDS.join(', ')}) VALUES (?, ${SHOW_FIELDS.map(() => '?').join(', ')}) RETURNING *`).bind(...values).first();
+        return row ? json({ ok: true, message: id ? 'Show updated.' : 'Show added. It shows on the site within a minute.', show: row })
+          : json({ error: 'That show no longer exists.' }, { status: 404 });
+      }
+      case 'show-delete':
+        await env.DB.prepare(`DELETE FROM shows WHERE id = ?`).bind(p.id).run();
+        return json({ ok: true, message: 'Show deleted.' });
+      case 'newsletter-send': {
+        const { template, subject } = p as Newsletter;
+        const list = listAddress(env);
+        if (!mg || !list) return json({ error: 'Mailgun or the mailing list is not set up.' }, { status: 503 });
+        try {
+          const started = await startNewsletter(env, mg, { template, subject, list, by: email });
+          if (!started.total) return json({ ok: true, message: 'Nobody is subscribed yet, so nothing was sent.' });
+          const batch = await runBatch(env, mg);
+          const days = Math.ceil(batch.remaining / batch.limit);
+          return json({ ok: true, batch, message: batch.error
+            ? `Saved for ${started.total} subscribers, but the first batch failed: ${batch.error}. It will be retried tomorrow, or use "Send today's batch now".`
+            : `Sending to ${started.total} subscribers: ${batch.sent} went out now${batch.remaining ? `, the other ${batch.remaining} over the next ${days} day${days === 1 ? '' : 's'} (${batch.limit} a day)` : ''}.` });
+        } catch (err) { return mailgunError(err); }
+      }
+    }
+    return json({ error: 'Unknown action.' }, { status: 400 });
+  };
+
+  if ((resource === 'confirm' || resource === 'save') && method === 'POST') {
     const input = await body(request);
     if (!input) return json({ error: 'Invalid JSON.' }, { status: 400 });
     const action = input.action as ConfirmAction;
@@ -213,6 +267,12 @@ export async function adminApi(request: Request, env: Env, email: string, path: 
     } else {
       return json({ error: 'Unknown action.' }, { status: 400 });
     }
+    // Only newsletters need the emailed code; news posts and shows are saved directly.
+    if (resource === 'save') {
+      return action === 'newsletter-send' ? json({ error: 'Newsletters need a confirmation code.' }, { status: 400 })
+        : perform(action, payload as Record<string, unknown>);
+    }
+    if (action !== 'newsletter-send') return json({ error: 'Only newsletters need a confirmation code.' }, { status: 400 });
     const started = await startConfirmation(env, email, action, summary, payload);
     return started.ok ? json({ id: started.id, sentTo: started.sentTo, summary }) : json({ error: started.error }, { status: started.status });
   }
@@ -221,53 +281,7 @@ export async function adminApi(request: Request, env: Env, email: string, path: 
     const input = await body(request);
     const done = await finishConfirmation<Record<string, unknown>>(env, input?.id, input?.code);
     if (!done.ok) return json({ error: done.error }, { status: done.status });
-    const p = done.payload;
-    switch (done.action) {
-      case 'post-create': {
-        const v = p.post as Post;
-        const row = await env.DB.prepare(`INSERT INTO posts (published_at, title, body, link_url, link_label) VALUES (?, ?, ?, ?, ?) RETURNING *`)
-          .bind(v.published_at, v.title, v.body, v.link_url, v.link_label).first();
-        return json({ ok: true, message: 'Published. It shows on the site within a minute.', post: row });
-      }
-      case 'post-update': {
-        const v = p.post as Post;
-        const row = await env.DB.prepare(`UPDATE posts SET published_at = ?, title = ?, body = ?, link_url = ?, link_label = ? WHERE id = ? RETURNING *`)
-          .bind(v.published_at, v.title, v.body, v.link_url, v.link_label, p.id).first();
-        return row ? json({ ok: true, message: 'Updated.', post: row }) : json({ error: 'That post no longer exists.' }, { status: 404 });
-      }
-      case 'post-delete':
-        await env.DB.prepare(`DELETE FROM posts WHERE id = ?`).bind(p.id).run();
-        return json({ ok: true, message: 'Deleted.' });
-      case 'show-create':
-      case 'show-update': {
-        const v = p.show as ShowInput;
-        const id = done.action === 'show-update' ? (p.id as number) : null;
-        const slug = await freeSlug(env, v.date, v.venue, id);
-        const values = [slug, ...SHOW_FIELDS.map((k) => v[k])];
-        const row = id
-          ? await env.DB.prepare(`UPDATE shows SET slug = ?, ${SHOW_FIELDS.map((k) => `${k} = ?`).join(', ')} WHERE id = ? RETURNING *`).bind(...values, id).first()
-          : await env.DB.prepare(`INSERT INTO shows (slug, ${SHOW_FIELDS.join(', ')}) VALUES (?, ${SHOW_FIELDS.map(() => '?').join(', ')}) RETURNING *`).bind(...values).first();
-        return row ? json({ ok: true, message: id ? 'Show updated.' : 'Show added. It shows on the site within a minute.', show: row })
-          : json({ error: 'That show no longer exists.' }, { status: 404 });
-      }
-      case 'show-delete':
-        await env.DB.prepare(`DELETE FROM shows WHERE id = ?`).bind(p.id).run();
-        return json({ ok: true, message: 'Show deleted.' });
-      case 'newsletter-send': {
-        const { template, subject } = p as Newsletter;
-        const list = listAddress(env);
-        if (!mg || !list) return json({ error: 'Mailgun or the mailing list is not set up.' }, { status: 503 });
-        try {
-          const started = await startNewsletter(env, mg, { template, subject, list, by: email });
-          if (!started.total) return json({ ok: true, message: 'Nobody is subscribed yet, so nothing was sent.' });
-          const batch = await runBatch(env, mg);
-          const days = Math.ceil(batch.remaining / batch.limit);
-          return json({ ok: true, batch, message: batch.error
-            ? `Saved for ${started.total} subscribers, but the first batch failed: ${batch.error}. It will be retried tomorrow, or use "Send today's batch now".`
-            : `Sending to ${started.total} subscribers: ${batch.sent} went out now${batch.remaining ? `, the other ${batch.remaining} over the next ${days} day${days === 1 ? '' : 's'} (${batch.limit} a day)` : ''}.` });
-        } catch (err) { return mailgunError(err); }
-      }
-    }
+    return perform(done.action, done.payload);
   }
 
   return json({ error: 'Not found' }, { status: 404 });
