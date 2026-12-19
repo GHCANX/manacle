@@ -72,7 +72,7 @@ em { font-family: var(--serif); font-size: 1.08em; }
 
 /* ---------- Header ----------
    Three columns with equal outer tracks, so the logo sits at the true centre.
-   Desktop (1100px+): sections + External on the left, logo centred, Contact far right (media query below).
+   Desktop (1400px+): logo centred; sections, External and Contact on the right (media query below).
    Tablet and phone layouts are in the collapsed-header media queries further down. */
 .top {
   position: relative;
@@ -108,14 +108,15 @@ em { font-family: var(--serif); font-size: 1.08em; }
 .menu-list a { display: block; }
 .menu-list a:hover, .menu-list a:focus-visible { color: var(--bone); background: rgb(236 235 230 / .05); }
 
-/* Desktop: sections + External on the left, logo in the true centre, Contact at the far right.
+/* Desktop: logo in the true centre; sections, External and Contact together on the right.
    The equal outer columns keep the logo centred; the collapsed header is further down. */
-@media (min-width: 1100px) and (min-height: 561px) {
-  .nav-panel { grid-column: 1; justify-self: start; }
-  .contact-cta { grid-column: 3; justify-self: end; }
+@media (min-width: 1400px) and (min-height: 561px) {
+  .top { column-gap: 12px; }
+  /* Both sit in the right column: Contact at the edge, the sections just left of it. */
+  .contact-cta { grid-column: 3; justify-self: end; width: 120px; padding: 0; }
+  .nav-panel { grid-column: 3; justify-self: end; margin-right: 132px; }
   .views, .nav-panel { gap: 0; }
-  .views a, .menu summary { padding: 10px clamp(6px, .7vw, 12px); letter-spacing: clamp(.1em, .9vw - .02em, .16em); }
-  .menu-list { right: auto; left: 0; }
+  .views a, .menu summary { padding: 10px clamp(5px, .55vw, 12px); letter-spacing: clamp(.08em, .9vw - .04em, .16em); }
 }
 
 /* ---------- Stage ---------- */
@@ -376,19 +377,22 @@ body.dock-open .app { padding-bottom: calc(var(--dock-h) + 2 * var(--gap)); tran
 .show-detail .back, .show-detail .tickets, .show-detail .show-status { align-self: flex-start; }
 .show-detail section { display: grid; gap: 8px; }
 .show-detail section p { margin: 0; color: #cfcdd8; }
-.venue .link-btn { justify-self: start; }
-.venue-photo img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
 /* The bill reads as one line: BAND · BAND · BAND, wrapping only when it must. */
 .bill { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; column-gap: .6em; row-gap: 2px;
   font: italic 600 1.05rem/1.35 var(--serif); text-transform: uppercase; }
 .bill li { white-space: nowrap; }
 .bill li + li::before { content: "·"; margin-right: .6em; color: var(--ember); font-style: normal; }
-.show-detail .doors { margin: 0; font: 600 .78rem var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--bone); }
+/* Title with "Get tickets" beside it; then date, doors and location, all in the same small caps. */
+.show-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 18px; flex-wrap: wrap; }
+.show-head .title { flex: 1 1 260px; }
+.show-head .tickets { flex: none; margin-bottom: .3em; }
+.show-detail .show-line { margin: 0; font: 600 .78rem/1.5 var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--bone); }
+.show-detail .show-line + .show-line { margin-top: -8px; }
+.show-line .link-btn { font-size: inherit; letter-spacing: inherit; white-space: nowrap; }
 
 .zoom { all: unset; cursor: zoom-in; display: block; box-sizing: border-box; }
 .zoom[hidden] { display: none; }
 .zoom:focus-visible { outline: 1px solid var(--violet); outline-offset: 2px; }
-.zoom.venue-photo { width: min(100%, 360px); }
 /* Shows has no sidebar: the view spans both columns. */
 .app:has(#view-shows:not([hidden])) { grid-template-areas: "top top" "stage stage" "bar bar"; }
 .app:has(#view-shows:not([hidden])) .side { display: none; }
@@ -473,9 +477,9 @@ input:focus, select:focus, textarea:focus { outline: 1px solid var(--violet); bo
 
 
 /* ---------- Header: collapsed ----------
-   Tablet (up to 1099px): Contact far left, logo centred, menu toggle on the right holding the sections
+   Tablet and small laptops (up to 1399px): Contact far left, logo centred, menu toggle on the right holding the sections
    and External. Phones (640px and narrower): toggle and Contact swap sides (below). */
-@media (max-width: 1099px), (max-height: 560px) {
+@media (max-width: 1399px), (max-height: 560px) {
   .top { grid-template-columns: minmax(44px, 1fr) minmax(0, auto) minmax(44px, 1fr); gap: 12px; }
   .nav-toggle {
     grid-column: 3; grid-row: 1; justify-self: end;

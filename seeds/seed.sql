@@ -14,13 +14,13 @@ INSERT INTO shows (date, venue, city, country, ticket_url, rsvp_url, status, slu
    'Manacle
 Sample Band One
 Sample Band Two
-Sample Band Three', '/images/shows/placeholder-flyer.svg', '/images/shows/placeholder-venue.svg'),
+Sample Band Three', '/images/shows/placeholder-flyer.svg', NULL),
   ('2027-03-20', 'The Rivoli',       'Toronto, ON',  'Canada', NULL, NULL, 'selling_fast',
    '2027-03-20-the-rivoli', NULL, '334 Queen St W, Toronto, ON', '7:30 PM', '$20',
    'Placeholder show for styling. A second date so the list shows more than one row.',
    'Sample Headliner
 Manacle
-Sample Opener', '/images/shows/placeholder-flyer.svg', '/images/shows/placeholder-venue.svg'),
+Sample Opener', '/images/shows/placeholder-flyer.svg', NULL),
   ('2027-04-18', 'Keep It True Festival', 'Lauda-Königshofen', 'Germany', 'https://example.com/tickets', NULL, 'confirmed',
    '2027-04-18-keep-it-true-festival', 'Keep It True XXVII', 'Tauberhalle, Lauda-Königshofen, Germany', '2:00 PM', '€99 weekend pass',
    'Placeholder show for styling. A festival date with a long bill.',
@@ -28,7 +28,7 @@ Sample Opener', '/images/shows/placeholder-flyer.svg', '/images/shows/placeholde
 Sample Band Two
 Manacle
 Sample Band Four
-Sample Band Five', '/images/shows/placeholder-flyer.svg', '/images/shows/placeholder-venue.svg');
+Sample Band Five', '/images/shows/placeholder-flyer.svg', NULL);
 
 INSERT INTO releases (id, title, release_year, cover_art_url, bandcamp_url, spotify_url, bandcamp_item_type, bandcamp_item_id) VALUES
   (1, 'Demonstration of Force', 2026, '/images/demonstration-of-force.webp', 'https://manacleheavymetal.bandcamp.com/album/demonstration-of-force', NULL, 'album', 3896481451),

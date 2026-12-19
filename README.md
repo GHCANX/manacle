@@ -300,8 +300,8 @@ matching directive in `src/headers.ts`, or the browser will block it and log a C
 
 `/` Music, `/shows` (and `/shows/<date>-<venue>` for one show), `/gallery`, `/shop`, `/about`. Every path serves
 `index.html`; the worker rewrites the title, canonical URL and visible view (`src/pages.ts`), and `public/app.js`
-switches views in place. Shows come from D1 `shows` (migration `0006` adds address, doors, price, bands, flyer
-and venue images). Placeholder shows are drawn when `/api/shows` can't be reached, and on `*.pages.dev`/localhost
+switches views in place. Shows come from D1 `shows` (migration `0006` adds address, doors, price, bands
+and a flyer). Placeholder shows are drawn when `/api/shows` can't be reached, and on `*.pages.dev`/localhost
 while there are no real shows, so the styling can be checked; manacle.net never shows them.
 
 **Press kit:** put the photos in `press-kit/`. The build zips them into `/downloads/manacle-press-kit.zip` and shows
@@ -313,7 +313,7 @@ the Gallery's download link; with an empty folder the link stays hidden.
   `manacle.net/api/admin`, allowing emails ending in `@manacle.net` (one-time PIN). The worker checks the Access
   token again (`src/access.ts`), so set `ACCESS_TEAM_DOMAIN` (e.g. `https://<team>.cloudflareaccess.com`) and
   `ACCESS_AUD` (the application's Audience tag). Without both, the admin answers 503.
-- **Shows:** add, edit or delete shows. Flyers and venue photos are uploaded to the R2 bucket `manacle-media`
+- **Shows:** add, edit or delete shows. Flyers are uploaded to the R2 bucket `manacle-media`
   (binding `MEDIA`, served at `/media/shows/…`). A show's URL is `/shows/<date>-<venue>`.
 - **Every change is confirmed by email:** publishing, editing or deleting a news entry or a show, and sending a newsletter,
   first emails a 6-digit code to `ADMIN_CODE_EMAIL` (default `admin@manacle.net`). The action runs only when that
@@ -368,7 +368,7 @@ only used for local dev and migrations. Bindings and variables live on the Pages
 |---|---|---|
 | D1 database | `DB` | `manacle-db` |
 | R2 bucket | `AUDIO` | `manacle-audio` (track audio; without it the site falls back to Bandcamp's player) |
-| R2 bucket | `MEDIA` | `manacle-media` (images uploaded in the admin: show flyers, venue photos) |
+| R2 bucket | `MEDIA` | `manacle-media` (show flyers uploaded in the admin) |
 
 **Preview deployments: off.** *Settings → Builds → Branch control → Preview branches* is **None**, so pull
 requests don't get a `*.pages.dev` preview. Previews are public URLs, so this keeps unreviewed branches

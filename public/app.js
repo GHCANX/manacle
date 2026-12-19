@@ -290,24 +290,23 @@ function enlarge(src, alt) {
 // reached, and on preview/local hosts while there are no real shows, so the styling can be checked.
 // manacle.net itself never shows them.
 const PH_FLYER = '/images/shows/placeholder-flyer.svg';
-const PH_VENUE = '/images/shows/placeholder-venue.svg';
 const PLACEHOLDER_SHOWS = [
   { slug: '2027-02-13-hard-luck-bar', date: '2027-02-13', title: 'Winter Warlords', venue: 'Hard Luck Bar', city: 'Toronto, ON',
     address: '1606 Dundas St W, Toronto, ON', doors: '8:00 PM', price: '$15 advance / $20 door',
     ticket_url: 'https://example.com/tickets', status: 'upcoming',
     description: 'Placeholder show for styling. MANACLE headline a night of traditional heavy metal with three local bands.\n\nAll ages. Merch table open all night.',
-    bands: 'Manacle\nSample Band One\nSample Band Two\nSample Band Three', flyer_url: PH_FLYER, venue_image_url: PH_VENUE },
+    bands: 'Manacle\nSample Band One\nSample Band Two\nSample Band Three', flyer_url: PH_FLYER },
   { slug: '2027-03-20-the-rivoli', date: '2027-03-20', title: null, venue: 'The Rivoli', city: 'Toronto, ON',
     address: '334 Queen St W, Toronto, ON', doors: '7:30 PM', price: '$20', ticket_url: null, status: 'selling_fast',
     description: 'Placeholder show for styling. A second date so the list shows more than one row.',
-    bands: 'Sample Headliner\nManacle\nSample Opener', flyer_url: PH_FLYER, venue_image_url: PH_VENUE },
+    bands: 'Sample Headliner\nManacle\nSample Opener', flyer_url: PH_FLYER },
   { slug: '2027-04-18-keep-it-true-festival', date: '2027-04-18', title: 'Keep It True XXVII', venue: 'Keep It True Festival',
     city: 'Lauda-Königshofen, Germany', address: 'Tauberhalle, Lauda-Königshofen, Germany', doors: '2:00 PM',
     price: '€99 weekend pass', ticket_url: 'https://example.com/tickets', status: 'confirmed',
     description: 'Placeholder show for styling. A festival date with a long bill.',
-    bands: 'Sample Festival Headliner\nSample Band Two\nManacle\nSample Band Four\nSample Band Five', flyer_url: PH_FLYER, venue_image_url: PH_VENUE },
+    bands: 'Sample Festival Headliner\nSample Band Two\nManacle\nSample Band Four\nSample Band Five', flyer_url: PH_FLYER },
 ];
-const STATUS_LABELS = { selling_fast: 'Selling fast', sold_out: 'Sold out', cancelled: 'Cancelled' };
+const STATUS_LABELS = { sold_out: 'Sold out', cancelled: 'Cancelled' };
 let shows = null; // null until loaded
 let showsPromise = null;
 const showName = (s) => s.title || s.venue;
@@ -382,19 +381,15 @@ async function renderShowDetail(slug) {
   document.title = `${showName(s)} · ${showDay(s.date, { month: 'short', day: 'numeric', year: 'numeric' })} | MANACLE`;
   setFlyer(s);
   const bands = (s.bands ?? '').split('\n').map((b) => b.trim()).filter(Boolean);
+  const line = (cls, ...children) => el('p', { className: `show-line ${cls}` }, ...children);
   box.replaceChildren(...[
     back,
-    el('p', { className: 'eyebrow', textContent: showDay(s.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }),
-    el('h2', { className: 'title', textContent: showName(s) }),
+    el('div', { className: 'show-head' }, el('h2', { className: 'title', textContent: showName(s) }), ticketsButton(s)),
     STATUS_LABELS[s.status] ? el('p', { className: `show-status ${s.status}`, textContent: STATUS_LABELS[s.status] }) : null,
-    s.doors ? el('p', { className: 'doors', textContent: `Doors ${s.doors}` }) : null,
-    ticketsButton(s),
-    el('section', { className: 'venue' },
-      el('h3', { className: 'eyebrow', textContent: 'Venue' }),
-      s.venue_image_url ? el('button', { type: 'button', className: 'zoom venue-photo', ariaLabel: `Enlarge photo of ${s.venue}`,
-        onclick: () => enlarge(s.venue_image_url, s.venue) }, el('img', { src: s.venue_image_url, alt: s.venue, loading: 'lazy' })) : null,
-      el('p', {}, el('strong', { textContent: s.venue }), s.address ? el('br') : null, s.address ?? ''),
-      el('a', { className: 'link-btn', href: mapsUrl(s), target: '_blank', rel: 'noopener', textContent: 'Open in Google Maps ↗' })),
+    line('date', el('time', { dateTime: s.date, textContent: showDay(s.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) })),
+    s.doors ? line('doors', `Doors ${s.doors}`) : null,
+    line('where', `${s.venue}${s.address ? `, ${s.address}` : s.city ? `, ${s.city}` : ''}`, ' ',
+      el('a', { className: 'link-btn', href: mapsUrl(s), target: '_blank', rel: 'noopener', textContent: 'Map ↗' })),
     bands.length ? el('section', {}, el('h3', { className: 'eyebrow', textContent: 'On the bill' }),
       el('ul', { className: 'bill' }, ...bands.map((b) => el('li', { textContent: b })))) : null,
     s.description ? el('section', { className: 'show-desc' }, el('h3', { className: 'eyebrow', textContent: 'About the show' }),
@@ -463,7 +458,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && navToggle.getAttribute('aria-expanded') === 'true') { setNav(false); navToggle.focus(); }
 });
 for (const a of siteNav.querySelectorAll('a')) a.addEventListener('click', () => setNav(false));
-matchMedia('(max-width: 1099px), (max-height: 560px)').addEventListener('change', (e) => { if (!e.matches) setNav(false); });
+matchMedia('(max-width: 1399px), (max-height: 560px)').addEventListener('change', (e) => { if (!e.matches) setNav(false); });
 
 // ---------- Gallery ----------
 // Add band photos to public/images/gallery/ and list them here; `album` drives the sidebar filter.
