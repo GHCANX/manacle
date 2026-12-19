@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>MANACLE | Heavy Metal from Toronto</title>
+  <title>MANACLE | Toronto Heavy Metal</title>
   <meta name="description" content="Official site of MANACLE, traditional heavy metal from Toronto, Canada. Releases, live dates and booking.">
   <link rel="canonical" href="https://manacle.net/">
-  <meta property="og:title" content="MANACLE | Heavy Metal from Toronto">
+  <meta property="og:title" content="MANACLE | Toronto Heavy Metal">
   <meta property="og:image" content="https://manacle.net/images/no-fear-to-persevere.webp">
   <meta property="og:url" content="https://manacle.net/">
   <meta property="og:type" content="website">
@@ -20,7 +20,7 @@
 <body>
   <div class="app">
 
-    <!-- Wide desktop: logo | sections + External | Contact. Narrower desktop: Contact | logo | sections + External.
+    <!-- Desktop: sections + External | logo (centred) | Contact. Tablet: Contact | logo | menu toggle.
          Mobile: menu toggle | logo | Contact, with the sections and External folded into the toggle's dropdown. -->
     <header class="top">
       <button class="nav-toggle" type="button" id="nav-toggle" aria-controls="site-nav" aria-expanded="false" aria-label="Menu">
@@ -33,11 +33,11 @@
       <a class="brand" href="/" data-view="music" aria-label="Manacle home"><img src="/images/logo-header.webp" alt="Manacle" width="480" height="226"></a>
       <div class="nav-panel" id="site-nav">
         <nav class="views" aria-label="Sections">
+          <a href="/about" data-view="about">About</a>
           <a href="/" data-view="music" aria-current="page">Music</a>
           <a href="/shows" data-view="shows">Shows</a>
-          <a href="/gallery" data-view="gallery">Gallery</a>
           <a href="/shop" data-view="shop">Shop</a>
-          <a href="/about" data-view="about">About</a>
+          <a href="/gallery" data-view="gallery">Gallery</a>
         </nav>
         <details class="menu" id="external">
           <summary>External</summary>
@@ -142,14 +142,6 @@
         <div class="feed scroll" id="posts"><p class="muted">Loading news…</p></div>
       </div>
 
-      <div class="side-pane" id="side-shows" hidden>
-        <h2 class="side-head eyebrow">Never miss a show</h2>
-        <div class="side-body">
-          <p class="muted">Get new dates and releases by email. No spam, and you can unsubscribe any time.</p>
-          <button class="btn primary" type="button" data-open-newsletter>Join the newsletter</button>
-        </div>
-      </div>
-
       <div class="side-pane" id="side-about" hidden>
         <h2 class="side-head eyebrow">Follow</h2>
         <nav class="follow side-body" aria-label="Manacle elsewhere">
@@ -177,9 +169,9 @@
     </aside>
 
     <footer class="bar">
-      <span class="bar-left"><span><span class="bar-tagline">Heavy Metal · Toronto · </span>Est. 2012</span>
-        <button class="bar-link" type="button" data-open-newsletter>Newsletter</button></span>
+      <span class="bar-left"><span class="bar-tagline">Heavy Metal · Toronto · </span>Est. 2012</span>
       <span class="bar-mid">&copy; <span id="year"></span> Manacle</span>
+      <span class="bar-right"><button class="bar-link" type="button" data-open-newsletter>Newsletter</button></span>
     </footer>
   </div>
 

@@ -8,7 +8,7 @@ export const PAGES: readonly Page[] = ['music', 'shows', 'gallery', 'shop', 'abo
 const PATHS: Record<string, Page> = { '/': 'music', '/shows': 'shows', '/gallery': 'gallery', '/shop': 'shop', '/about': 'about' };
 
 export const TITLES: Record<Page, string> = {
-  music: 'MANACLE | Heavy Metal from Toronto',
+  music: 'MANACLE | Toronto Heavy Metal',
   shows: 'Shows | MANACLE',
   gallery: 'Gallery | MANACLE',
   shop: 'Shop | MANACLE',

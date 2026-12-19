@@ -72,7 +72,7 @@ em { font-family: var(--serif); font-size: 1.08em; }
 
 /* ---------- Header ----------
    Three columns with equal outer tracks, so the logo sits at the true centre.
-   Desktop (1100px+): logo left, sections + External, Contact far right (media query below).
+   Desktop (1400px+): logo centred; sections, External and Contact on the right (media query below).
    Tablet and phone layouts are in the collapsed-header media queries further down. */
 .top {
   position: relative;
@@ -108,12 +108,15 @@ em { font-family: var(--serif); font-size: 1.08em; }
 .menu-list a { display: block; }
 .menu-list a:hover, .menu-list a:focus-visible { color: var(--bone); background: rgb(236 235 230 / .05); }
 
-/* Desktop: everything on one line, Contact at the far right. The collapsed header is further down. */
-@media (min-width: 1100px) and (min-height: 561px) {
-  .top { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .brand { grid-column: 1; justify-self: start; }
-  .nav-panel { grid-column: 2; }
-  .contact-cta { grid-column: 3; justify-self: end; }
+/* Desktop: logo in the true centre; sections, External and Contact together on the right.
+   The equal outer columns keep the logo centred; the collapsed header is further down. */
+@media (min-width: 1400px) and (min-height: 561px) {
+  .top { column-gap: 12px; }
+  /* Both sit in the right column: Contact at the edge, the sections just left of it. */
+  .contact-cta { grid-column: 3; justify-self: end; width: 120px; padding: 0; }
+  .nav-panel { grid-column: 3; justify-self: end; margin-right: 132px; }
+  .views, .nav-panel { gap: 0; }
+  .views a, .menu summary { padding: 10px clamp(5px, .55vw, 12px); letter-spacing: clamp(.08em, .9vw - .04em, .16em); }
 }
 
 /* ---------- Stage ---------- */
@@ -348,6 +351,9 @@ body.dock-open .app { padding-bottom: calc(var(--dock-h) + 2 * var(--gap)); tran
 .show-list li { border-bottom: 1px solid rgb(58 56 112 / .5); }
 .show-list .empty { padding: 18px 4px; display: grid; gap: 12px; justify-items: start; border: 0; }
 .show-list .empty p { margin: 0; color: var(--ash); }
+.show-item { display: flex; align-items: center; gap: 10px; }
+.show-item .show-row { flex: 1; min-width: 0; }
+.show-item .tickets { flex: none; margin-right: 6px; }
 .show-row {
   display: grid; grid-template-columns: 52px minmax(0, 1fr) auto auto; gap: 14px; align-items: center;
   padding: 12px 6px; text-decoration: none; transition: background .15s;
@@ -369,20 +375,32 @@ body.dock-open .app { padding-bottom: calc(var(--dock-h) + 2 * var(--gap)); tran
 .show-detail > * { flex: none; }
 .show-detail .title { min-height: 0; }
 .show-detail .back, .show-detail .tickets, .show-detail .show-status { align-self: flex-start; }
-.show-detail .facts { margin: 0; display: flex; flex-wrap: wrap; background: none; border: 0; gap: 0; }
-.show-detail .facts div { flex: 1 1 110px; border: 1px solid var(--line); margin: 0 -1px -1px 0; }
 .show-detail section { display: grid; gap: 8px; }
 .show-detail section p { margin: 0; color: #cfcdd8; }
-.venue .link-btn { justify-self: start; }
-.venue-photo { max-width: 360px; }
-.venue-photo img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
-.bill { margin: 0; padding: 0; list-style: none; counter-reset: bill; }
-.bill li { padding: 7px 0; border-bottom: 1px solid var(--line); font: italic 600 1.05rem var(--serif); text-transform: uppercase; }
+/* The bill reads as one line: BAND · BAND · BAND, wrapping only when it must. */
+.bill { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; column-gap: .6em; row-gap: 2px;
+  font: italic 600 1.05rem/1.35 var(--serif); text-transform: uppercase; }
+.bill li { white-space: nowrap; }
+.bill li + li::before { content: "·"; margin-right: .6em; color: var(--ember); font-style: normal; }
+/* Title with "Get tickets" beside it; then date, doors and location, all in the same small caps. */
+.show-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 18px; flex-wrap: wrap; }
+.show-head .title { flex: 1 1 260px; }
+.show-head .tickets { flex: none; margin-bottom: .3em; }
+.show-detail .show-line { margin: 0; font: 600 .78rem/1.5 var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--bone); }
+.show-detail .show-line + .show-line { margin-top: -8px; }
+.show-line .link-btn { font-size: inherit; letter-spacing: inherit; white-space: nowrap; }
+
 .zoom { all: unset; cursor: zoom-in; display: block; box-sizing: border-box; }
 .zoom[hidden] { display: none; }
 .zoom:focus-visible { outline: 1px solid var(--violet); outline-offset: 2px; }
-.shows .cover .zoom { max-width: 100%; max-height: 100%; }
-.shows .cover img { aspect-ratio: auto; object-fit: contain; max-height: 100%; }
+/* Shows has no sidebar: the view spans both columns. */
+.app:has(#view-shows:not([hidden])) { grid-template-areas: "top top" "stage stage" "bar bar"; }
+.app:has(#view-shows:not([hidden])) .side { display: none; }
+@media (min-width: 901px) and (min-height: 561px) { .stage.shows { grid-template-columns: minmax(0, 1fr) minmax(320px, 1.6fr); } }
+/* The flyer keeps its own shape and always fits inside the panel. */
+.shows .cover { align-items: flex-start; }
+.shows .cover .zoom { display: flex; max-width: 100%; height: 100%; }
+.shows .cover img { aspect-ratio: auto; object-fit: contain; width: auto; max-width: 100%; max-height: 100%; }
 .lightbox { width: auto; max-width: calc(100vw - 32px); padding: 0; background: #000; overflow: visible; }
 .lightbox img { max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); width: auto; height: auto; }
 .lightbox .icon { position: absolute; top: -6px; right: -4px; transform: translateY(-100%); color: var(--bone); }
@@ -417,8 +435,9 @@ body.dock-open .app { padding-bottom: calc(var(--dock-h) + 2 * var(--gap)); tran
   display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px;
   font-size: .66rem; letter-spacing: .18em; text-transform: uppercase; color: var(--ash); padding: 0 4px;
 }
-.bar-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.bar-left { min-width: 0; }
 .bar-mid { grid-column: 2; text-align: center; }
+.bar-right { grid-column: 3; justify-self: end; }
 .bar-link {
   all: unset; cursor: pointer; color: var(--bone); text-decoration: underline; text-decoration-color: var(--ember);
   text-underline-offset: 4px; padding: 6px 0;
@@ -458,9 +477,9 @@ input:focus, select:focus, textarea:focus { outline: 1px solid var(--violet); bo
 
 
 /* ---------- Header: collapsed ----------
-   Tablet (up to 1099px): Contact far left, logo centred, menu toggle on the right holding the sections
+   Tablet and small laptops (up to 1399px): Contact far left, logo centred, menu toggle on the right holding the sections
    and External. Phones (640px and narrower): toggle and Contact swap sides (below). */
-@media (max-width: 1099px), (max-height: 560px) {
+@media (max-width: 1399px), (max-height: 560px) {
   .top { grid-template-columns: minmax(44px, 1fr) minmax(0, auto) minmax(44px, 1fr); gap: 12px; }
   .nav-toggle {
     grid-column: 3; grid-row: 1; justify-self: end;
@@ -495,6 +514,10 @@ input:focus, select:focus, textarea:focus { outline: 1px solid var(--violet); bo
   .nav-panel .menu-list { position: static; min-width: 0; padding: 0 0 0 12px; background: none; border: 0; box-shadow: none; }
 }
 @media (max-width: 640px) {
+  /* Phones: "Get tickets" drops under the show's name so the name isn't cut short. */
+  .show-item { flex-wrap: wrap; gap: 0; }
+  .show-item .show-row { flex-basis: 100%; }
+  .show-item .tickets { margin: -4px 0 12px 72px; }
   .nav-toggle { grid-column: 1; justify-self: start; }
   .contact-cta { grid-column: 3; justify-self: end; }
   .contact-cta svg { display: block; }
@@ -512,8 +535,9 @@ input:focus, select:focus, textarea:focus { outline: 1px solid var(--violet); bo
   .cover img { width: 100%; }
   .side .scroll { max-height: 70vh; }
   .show-list-pane, .show-detail { height: auto; }
-  .bar { grid-template-columns: minmax(0, 1fr) auto; }
-  .bar-mid { text-align: right; }
+  /* Stacked: the flyer is capped so the show's details start on the first screen. */
+  .shows .cover .zoom { height: auto; width: 100%; justify-content: center; }
+  .shows .cover img { max-height: min(60vh, 520px); }
   .grid2 { grid-template-columns: 1fr; }
   /* Shop: two product columns where there's room, and a full-width, thumb-sized buy button. */
   .products { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
