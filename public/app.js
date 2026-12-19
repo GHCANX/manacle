@@ -298,8 +298,8 @@ const PLACEHOLDER_SHOWS = [
     bands: 'Manacle\nSample Band One\nSample Band Two\nSample Band Three', flyer_url: PH_FLYER },
   { slug: '2027-03-20-the-rivoli', date: '2027-03-20', title: null, venue: 'The Rivoli', city: 'Toronto, ON', country: 'Canada',
     address: '334 Queen St W, Toronto, ON', doors: '7:30 PM', price: '$20', ticket_url: null, status: 'selling_fast',
-    description: 'Placeholder show for styling. A second date so the list shows more than one row.',
-    bands: 'Sample Headliner\nManacle\nSample Opener', flyer_url: PH_FLYER },
+    description: 'Placeholder show for styling. No flyer and no ticket link, to show both are optional.',
+    bands: 'Sample Headliner\nManacle\nSample Opener', flyer_url: null },
   { slug: '2027-04-18-keep-it-true-festival', date: '2027-04-18', title: 'Keep It True XXVII', venue: 'Keep It True Festival',
     city: 'Lauda-Königshofen', country: 'Germany', address: 'Tauberhalle, Lauda-Königshofen, Germany', doors: '2:00 PM',
     price: '€99 weekend pass', ticket_url: 'https://example.com/tickets', status: 'confirmed',
@@ -324,10 +324,12 @@ function loadShows() {
   return showsPromise;
 }
 
+// The flyer is optional: without one the Shows view drops its flyer column (.no-flyer).
 function setFlyer(s) {
   const zoom = $('show-flyer-zoom');
   const img = $('show-flyer');
   zoom.hidden = !s?.flyer_url;
+  $('view-shows').classList.toggle('no-flyer', !s?.flyer_url);
   if (!s?.flyer_url) return;
   img.src = s.flyer_url;
   img.alt = `${showName(s)} flyer`;
@@ -346,7 +348,7 @@ function renderShowList() {
     return;
   }
   $('show-list').replaceChildren(...shows.map((s) =>
-    el('li', { className: 'show-item', onmouseenter: () => setFlyer(s) }, el('a', { href: `/shows/${s.slug}`, className: 'show-row', onfocus: () => setFlyer(s),
+    el('li', { className: 'show-item', onmouseenter: () => s.flyer_url && setFlyer(s) }, el('a', { href: `/shows/${s.slug}`, className: 'show-row', onfocus: () => s.flyer_url && setFlyer(s),
       onclick: (e) => navigate(e, `/shows/${s.slug}`) },
     el('time', { className: 'show-date', dateTime: s.date },
       el('span', { textContent: showDay(s.date, { month: 'short' }) }),
@@ -358,7 +360,7 @@ function renderShowList() {
     STATUS_LABELS[s.status] ? el('span', { className: `show-status ${s.status}`, textContent: STATUS_LABELS[s.status] }) : null,
     el('span', { className: 'show-arrow', ariaHidden: 'true', textContent: '→' })),
     ticketsButton(s, 'small'))));
-  setFlyer(shows[0]);
+  setFlyer(shows.find((x) => x.flyer_url));
 }
 
 // "Get tickets" for a show that has a ticket link and isn't sold out or cancelled; otherwise nothing.
@@ -383,7 +385,6 @@ async function renderShowDetail(slug) {
   }
   document.title = `${showName(s)} · ${showDay(s.date, { month: 'short', day: 'numeric', year: 'numeric' })} | MANACLE`;
   setFlyer(s);
-  const bands = (s.bands ?? '').split('\n').map((b) => b.trim()).filter(Boolean);
   const line = (cls, ...children) => el('p', { className: `show-line ${cls}` }, ...children);
   box.replaceChildren(...[
     back,
@@ -393,10 +394,6 @@ async function renderShowDetail(slug) {
       s.doors ? ` · Doors ${s.doors}` : ''),
     line('where', el('a', { className: 'map-link', href: mapsUrl(s), target: '_blank', rel: 'noopener', title: 'Open in Google Maps',
       textContent: `${fullAddress(s)} ↗` })),
-    bands.length ? el('section', {}, el('h3', { className: 'eyebrow', textContent: 'On the bill' }),
-      el('ul', { className: 'bill' }, ...bands.map((b) => el('li', { textContent: b })))) : null,
-    s.description ? el('section', { className: 'show-desc' }, el('h3', { className: 'eyebrow', textContent: 'About' }),
-      ...s.description.split(/\n\s*\n/).map((p) => el('p', { textContent: p }))) : null,
   ].filter(Boolean));
   box.scrollTop = 0;
 }
