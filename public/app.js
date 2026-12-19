@@ -462,20 +462,26 @@ for (const a of siteNav.querySelectorAll('a')) a.addEventListener('click', () =>
 matchMedia('(max-width: 1399px), (max-height: 560px)').addEventListener('change', (e) => { if (!e.matches) setNav(false); });
 
 // ---------- Gallery ----------
-// Add band photos to public/images/gallery/ and list them here; `album` drives the sidebar filter.
-const GALLERY = [
+// Photos and albums are managed in /admin (loadSite); this built-in list is used until that has photos.
+let GALLERY = [
   { src: '/images/demonstration-of-force.webp', album: '2026', caption: 'Demonstration of Force (2026), cover art' },
   { src: '/images/no-fear-to-persevere.webp', album: '2018', caption: 'No Fear to Persevere (2018), cover art' },
   { src: '/images/logo.webp', album: 'Logos', caption: 'Manacle logo' },
 ];
 // Year albums newest first, then named albums.
-const ALBUMS = ['All', ...[...new Set(GALLERY.map((g) => g.album))]
-  .sort((a, b) => (/^\d+$/.test(b) - /^\d+$/.test(a)) || b.localeCompare(a))];
+const albumOrder = (a, b) => (/^\d+$/.test(b) - /^\d+$/.test(a)) || (/^\d+$/.test(a) ? b.localeCompare(a) : a.localeCompare(b));
+let ALBUMS = [];
+function setGallery(items) {
+  GALLERY = items;
+  ALBUMS = ['All', ...[...new Set(GALLERY.map((g) => g.album))].sort(albumOrder)];
+}
+setGallery(GALLERY);
 let galleryAlbum = 'All';
 let galleryItems = GALLERY;
 
 function showPhoto(i) {
   const g = galleryItems[i];
+  if (!g) return;
   setCover($('gallery-image'), g.src);
   $('gallery-image').alt = g.caption;
   $('gallery-caption').textContent = g.caption;
@@ -612,6 +618,38 @@ function renderShop() {
   if (items.length) showProduct(items.includes(product) ? product : items[0]);
 }
 
+// About text, lineup and photo, gallery photos and the press kit, as edited in /admin.
+async function loadSite() {
+  let site;
+  try { site = await getJSON('/api/site'); } catch { return; /* keep the built-in copy */ }
+  const about = site.about;
+  if (about) {
+    const paras = about.description.split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean);
+    $('about-text').replaceChildren(...paras.map((t, i) => el('p', { className: i ? '' : 'lede', textContent: t })));
+    $('about-lineup').replaceChildren(...about.lineup.map((m) => el('li', {}, el('span', { textContent: m.name }), el('small', { textContent: m.role }))));
+    $('about-lineup').hidden = $('about-lineup-head').hidden = !about.lineup.length;
+    if (about.photo_url) {
+      const img = $('about-photo');
+      img.removeAttribute('srcset');
+      img.src = about.photo_url;
+      img.alt = about.photo_alt || 'MANACLE';
+    }
+  }
+  if (site.photos.length) {
+    const byAlbum = (a, b) => albumOrder(a.album, b.album);
+    setGallery(site.photos.map((p) => ({ src: p.url, album: p.album, caption: p.caption })).sort(byAlbum));
+    galleryAlbum = 'All';
+    renderGallery();
+  }
+  if (site.pressKit) {
+    const link = $('press-kit');
+    link.href = site.pressKit.url;
+    link.download = site.pressKit.name;
+    const ext = /\.(\w+)$/.exec(site.pressKit.url)?.[1] ?? 'zip';
+    link.querySelector('small').textContent = `(.${ext}${site.pressKit.size ? `, ${site.pressKit.size < 1048576 ? `${Math.max(1, Math.round(site.pressKit.size / 1024))} KB` : `${(site.pressKit.size / 1048576).toFixed(1)} MB`}` : ''})`;
+  }
+}
+
 async function loadProducts() {
   try {
     const rows = await getJSON('/api/products');
@@ -632,3 +670,4 @@ showView();
 loadReleases();
 loadPosts();
 loadProducts();
+loadSite();
