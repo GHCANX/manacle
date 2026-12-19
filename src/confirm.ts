@@ -8,6 +8,8 @@ export const CODE_TTL_MINUTES = 10;
 export const MAX_ATTEMPTS = 5;
 // At most this many codes requested in 10 minutes, so the form can't flood the inbox.
 export const MAX_PENDING = 5;
+// Identical requests this close together share one code.
+export const DEDUPE_SECONDS = 60;
 export const DEFAULT_CODE_EMAIL = 'admin@manacle.net';
 
 export type ConfirmAction = 'post-create' | 'post-update' | 'post-delete' | 'show-create' | 'show-update' | 'show-delete' | 'newsletter-send';
@@ -39,10 +41,23 @@ export async function startConfirmation(env: Env, email: string, action: Confirm
   const id = crypto.randomUUID();
   const code = newCode();
   const to = env.ADMIN_CODE_EMAIL || DEFAULT_CODE_EMAIL;
-  await env.DB.prepare(
+  const json = JSON.stringify(payload);
+  // The same request asked for twice within a minute (double click, second tab) reuses the code
+  // already emailed instead of sending another. Checked and inserted in one statement so two requests
+  // arriving together can't both get through.
+  const inserted = await env.DB.prepare(
     `INSERT INTO admin_confirmations (id, code_hash, action, payload, email, expires_at)
-     VALUES (?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+${CODE_TTL_MINUTES} minutes'))`,
-  ).bind(id, await sha256(`${id}:${code}`), action, JSON.stringify(payload), email).run();
+     SELECT ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+${CODE_TTL_MINUTES} minutes')
+     WHERE NOT EXISTS (SELECT 1 FROM admin_confirmations WHERE action = ? AND payload = ? AND email = ? AND attempts = 0
+       AND created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-${DEDUPE_SECONDS} seconds'))`,
+  ).bind(id, await sha256(`${id}:${code}`), action, json, email, action, json, email).run();
+  if (!inserted.meta.changes) {
+    const existing = await env.DB.prepare(
+      `SELECT id FROM admin_confirmations WHERE action = ? AND payload = ? AND email = ? ORDER BY created_at DESC LIMIT 1`,
+    ).bind(action, json, email).first<{ id: string }>();
+    if (existing) return { ok: true, id: existing.id, sentTo: to };
+    return { ok: false, status: 409, error: 'A code for this was just requested. Check your email or try again in a minute.' };
+  }
   const res = await send(mg, {
     to,
     subject: `MANACLE admin code: ${code}`,

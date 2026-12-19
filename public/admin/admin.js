@@ -43,10 +43,18 @@ const dialog = $('confirm');
 const confirmForm = $('confirm-form');
 for (const b of dialog.querySelectorAll('[data-close]')) b.addEventListener('click', () => dialog.close());
 let pending = null;
+// Only one code request at a time: a double click, or Enter pressed while the first request is still
+// emailing, used to send a second code (and the dialog then only accepted the later one).
+let requesting = false;
 async function confirmAction(request, form) {
+  if (requesting || dialog.open) return null;
+  requesting = true;
+  const buttons = [...form.querySelectorAll('button')].filter((b) => !b.disabled);
+  for (const b of buttons) b.disabled = true;
   say(form, 'Emailing a confirmation code…');
   let started;
   try { started = await api('confirm', { method: 'POST', body: request }); } catch (err) { say(form, err.message, true); return null; }
+  finally { requesting = false; for (const b of buttons) b.disabled = false; }
   say(form, '');
   $('confirm-summary').textContent = `You're about to ${started.summary}.`;
   $('confirm-sent').textContent = `We emailed a 6-digit code to ${started.sentTo}. It works for 10 minutes.`;

@@ -71,6 +71,22 @@ describe('admin confirmations', () => {
     expect((await call(e, 'execute', { id, code: lastCode() })).status).toBe(410);
   });
 
+  it('emails one code when the same request arrives twice at once', async () => {
+    const e = env();
+    const [a, b] = await Promise.all([
+      call(e, 'confirm', { action: 'post-create', ...post }),
+      call(e, 'confirm', { action: 'post-create', ...post }),
+    ]);
+    const ra = await a.json() as { id: string };
+    const rb = await b.json() as { id: string };
+    expect(sent).toHaveLength(1);
+    expect(rb.id).toBe(ra.id);
+    expect((await call(e, 'execute', { id: ra.id, code: lastCode() })).status).toBe(200);
+    // A different request still gets its own code.
+    await call(e, 'confirm', { action: 'post-create', ...post, title: 'Another' });
+    expect(sent).toHaveLength(2);
+  });
+
   it('validates a post before emailing a code', async () => {
     const res = await call(env(), 'confirm', { action: 'post-create', ...post, link_url: 'not a link' });
     expect(res.status).toBe(422);
@@ -178,8 +194,8 @@ describe('admin confirmations', () => {
 
   it('limits how many codes can be requested', async () => {
     const e = env();
-    for (let i = 0; i < 5; i++) expect((await call(e, 'confirm', { action: 'post-create', ...post })).status).toBe(200);
-    expect((await call(e, 'confirm', { action: 'post-create', ...post })).status).toBe(429);
+    for (let i = 0; i < 5; i++) expect((await call(e, 'confirm', { action: 'post-create', ...post, title: `Post ${i}` })).status).toBe(200);
+    expect((await call(e, 'confirm', { action: 'post-create', ...post, title: 'Post 5' })).status).toBe(429);
   });
 
   it('sends a test only to the signed-in admin, without a code', async () => {
