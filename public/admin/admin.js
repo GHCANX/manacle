@@ -1,4 +1,4 @@
-// Admin page (/admin): news posts, shows and newsletters. Cloudflare Access signs you in before this page
+// Admin page (/admin): news posts, shows, newsletters and site content (About, shop, gallery, press kit). Cloudflare Access signs you in before this page
 // loads. News entries and shows save directly; sending a newsletter is confirmed with a code emailed to the
 // admin address.
 const $ = (id) => document.getElementById(id);
@@ -285,6 +285,207 @@ $('nl-run').addEventListener('click', async () => {
   loadNewsletters();
 });
 
+// ---------- Site content: About, Shop, Gallery, Press kit ----------
+// Large photos are scaled down in the browser before upload (longest side 2000 px), so the public
+// pages don't load multi-megabyte originals. GIFs are sent as they are, to keep any animation.
+async function shrink(file) {
+  if (!file.type.startsWith('image/') || file.type === 'image/gif') return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    if (scale === 1 && file.size < 1.5 * 1024 * 1024) return file;
+    const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * scale), height: Math.round(bmp.height * scale) });
+    canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((r) => canvas.toBlob(r, 'image/webp', 0.86));
+    return blob && blob.type === 'image/webp' ? new File([blob], file.name.replace(/\.\w+$/, '') + '.webp', { type: 'image/webp' }) : file;
+  } catch { return file; }
+}
+async function upload(file, kind) {
+  const body = new FormData();
+  body.set('file', kind === 'press-kit' ? file : await shrink(file));
+  const res = await fetch(`/api/admin/media?kind=${kind}`, { method: 'POST', body });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Upload failed (${res.status})`);
+  return data;
+}
+const mb = (n) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`);
+let site = { about: null, albums: [], photos: [], pressKit: null };
+async function loadSite() {
+  site = await api('site');
+  renderAbout();
+  renderGalleryAdmin();
+  renderPressKit();
+}
+
+// About
+const aboutForm = $('about-form');
+const aboutPhoto = aboutForm.querySelector('.image-field');
+// What the site shows before anything is saved here (public/index.html).
+const ABOUT_DEFAULT = {
+  description: 'Traditional heavy metal forged in Toronto. Twin-edged riffs, galloping rhythm and high-steel vocals in the spirit of the NWOBHM and the speed metal underground.',
+  lineup: [{ name: 'Inti Paredes', role: 'Guitars, Vocals' }, { name: 'Aidan Morris', role: 'Bass' }, { name: 'Matthew Armstrong', role: 'Drums' }],
+  photo_url: '/images/band-2026.webp',
+  photo_alt: 'MANACLE: Inti Paredes, Aidan Morris and Matthew Armstrong',
+};
+function lineupRow(m = { name: '', role: '' }) {
+  const li = el('li', {},
+    el('input', { name: 'member_name', value: m.name, placeholder: 'Name', maxLength: 80, ariaLabel: 'Name' }),
+    el('input', { name: 'member_role', value: m.role, placeholder: 'Instrument', maxLength: 80, ariaLabel: 'Instrument' }));
+  const move = (dir) => { const sib = dir < 0 ? li.previousElementSibling : li.nextElementSibling; if (sib) (dir < 0 ? sib.before(li) : sib.after(li)); };
+  li.append(
+    el('button', { className: 'btn small', type: 'button', textContent: '↑', title: 'Move up', onclick: () => move(-1) }),
+    el('button', { className: 'btn small', type: 'button', textContent: '↓', title: 'Move down', onclick: () => move(1) }),
+    el('button', { className: 'btn small', type: 'button', textContent: 'Remove', onclick: () => li.remove() }));
+  return li;
+}
+$('lineup-add').addEventListener('click', () => { const li = lineupRow(); $('lineup-rows').append(li); li.querySelector('input').focus(); });
+function setField(field, url) {
+  field.querySelector('input[type=hidden]').value = url || '';
+  const img = field.querySelector('img');
+  img.hidden = !url;
+  if (url) img.src = url; else img.removeAttribute('src');
+  field.querySelector('[data-remove]').hidden = !url;
+}
+aboutPhoto.querySelector('[data-remove]').addEventListener('click', () => setField(aboutPhoto, ''));
+aboutPhoto.querySelector('input[type=file]').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  say(aboutForm, `Uploading ${file.name}…`);
+  try { setField(aboutPhoto, (await upload(file, 'about')).url); say(aboutForm, 'Uploaded. Save the About page to use it.'); } catch (err) { say(aboutForm, err.message, true); }
+});
+function renderAbout() {
+  const a = site.about ?? ABOUT_DEFAULT;
+  aboutForm.elements.namedItem('description').value = a.description;
+  aboutForm.elements.namedItem('photo_alt').value = a.photo_alt ?? '';
+  setField(aboutPhoto, a.photo_url);
+  $('lineup-rows').replaceChildren(...a.lineup.map(lineupRow));
+}
+aboutForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const lineup = [...$('lineup-rows').children].map((li) => ({
+    name: li.querySelector('[name=member_name]').value, role: li.querySelector('[name=member_role]').value }));
+  const d = formData(aboutForm);
+  const r = await saveAction({ action: 'about-update', description: d.description, photo_url: d.photo_url, photo_alt: d.photo_alt, lineup }, aboutForm);
+  if (r) { say(aboutForm, r.message); loadSite(); }
+});
+
+// Shop descriptions
+const shopBox = $('shop-form');
+async function loadShopAdmin() {
+  const res = await fetch('/api/products', { cache: 'no-store' });
+  const products = res.ok ? await res.json() : [];
+  $('product-list').replaceChildren(...(products.length ? products.map((p) => {
+    const text = el('textarea', { rows: 3, maxLength: 1000, value: p.description ?? '', ariaLabel: `Description of ${p.title}` });
+    const save = el('button', { className: 'btn small', type: 'button', textContent: 'Save', onclick: async () => {
+      const r = await saveAction({ action: 'product-update', id: p.id, description: text.value }, shopBox);
+      if (r) say(shopBox, `${p.title}: ${r.message}`);
+    } });
+    return el('li', {}, p.image_url && el('img', { src: p.image_url, alt: '' }),
+      el('div', {}, el('strong', { textContent: p.title }), el('small', { textContent: `${p.category} · ${p.format}` }), text), save);
+  }) : [el('li', { className: 'muted', textContent: 'No products in the database yet.' })]));
+}
+
+// Gallery
+const photoForm = $('photo-form');
+const albumForm = $('album-form');
+const photosBox = $('photos-box');
+function albumOptions(select, selected) {
+  select.replaceChildren(...site.albums.map((a) => el('option', { value: a.id, textContent: a.name, selected: a.id === selected })));
+}
+function renderGalleryAdmin() {
+  const albumSelect = photoForm.elements.namedItem('album_id');
+  const keep = Number(albumSelect.value) || site.albums.at(-1)?.id;
+  albumOptions(albumSelect, keep);
+  const counts = new Map(site.albums.map((a) => [a.id, site.photos.filter((p) => p.album_id === a.id).length]));
+  $('album-list').replaceChildren(...site.albums.map((a) => {
+    const name = el('input', { value: a.name, maxLength: 40, ariaLabel: 'Album name' });
+    return el('li', {},
+      el('div', {}, name, el('small', { textContent: `${counts.get(a.id)} photo${counts.get(a.id) === 1 ? '' : 's'}` })),
+      el('button', { className: 'btn small', type: 'button', textContent: 'Rename', onclick: async () => {
+        const r = await saveAction({ action: 'album-update', id: a.id, name: name.value }, albumForm);
+        if (r) { say(albumForm, r.message); loadSite(); }
+      } }),
+      el('button', { className: 'btn small', type: 'button', textContent: 'Delete…', onclick: async () => {
+        const n = counts.get(a.id);
+        if (!window.confirm(n ? `Delete the album "${a.name}" and its ${n} photo${n === 1 ? '' : 's'}? This can't be undone.` : `Delete the album "${a.name}"?`)) return;
+        const r = await saveAction({ action: 'album-delete', id: a.id }, albumForm);
+        if (r) { say(albumForm, r.message); loadSite(); }
+      } }));
+  }));
+  $('photo-list').replaceChildren(...(site.photos.length ? site.photos.map((p) => {
+    const caption = el('input', { value: p.caption, maxLength: 200, placeholder: 'Caption', ariaLabel: 'Caption' });
+    const album = el('select', { ariaLabel: 'Album' });
+    albumOptions(album, p.album_id);
+    return el('li', {}, el('a', { href: p.url, target: '_blank', rel: 'noopener' }, el('img', { src: p.url, alt: p.caption, loading: 'lazy' })),
+      el('div', {}, el('div', { className: 'row' }, caption, album)),
+      el('button', { className: 'btn small', type: 'button', textContent: 'Save', onclick: async () => {
+        const r = await saveAction({ action: 'photo-update', id: p.id, caption: caption.value, album_id: album.value }, photosBox);
+        if (r) { say(photosBox, r.message); loadSite(); }
+      } }),
+      el('button', { className: 'btn small', type: 'button', textContent: 'Delete…', onclick: async () => {
+        if (!window.confirm('Delete this photo? This can\'t be undone.')) return;
+        const r = await saveAction({ action: 'photo-delete', id: p.id }, photosBox);
+        if (r) { say(photosBox, r.message); loadSite(); }
+      } }));
+  }) : [el('li', { className: 'muted', textContent: 'No photos yet: the Gallery shows the built-in pictures until you upload some.' })]));
+}
+albumForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const r = await saveAction({ action: 'album-create', name: albumForm.elements.namedItem('name').value }, albumForm);
+  if (!r) return;
+  albumForm.reset();
+  say(albumForm, r.message);
+  photoForm.elements.namedItem('album_id').value = '';
+  await loadSite();
+  photoForm.elements.namedItem('album_id').value = String(r.album.id);
+});
+photoForm.elements.namedItem('files').addEventListener('change', async (e) => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  const { album_id, caption } = formData(photoForm);
+  if (!files.length) return;
+  if (!album_id) { say(photoForm, 'Add an album first.', true); return; }
+  let done = 0;
+  for (const file of files) {
+    say(photoForm, `Uploading ${done + 1} of ${files.length}: ${file.name}…`);
+    try {
+      const { url } = await upload(file, 'gallery');
+      await api('save', { method: 'POST', body: { action: 'photo-create', album_id, caption, url } });
+      done++;
+    } catch (err) { say(photoForm, `${file.name}: ${err.message}`, true); await loadSite(); return; }
+  }
+  say(photoForm, `${done} photo${done === 1 ? '' : 's'} added. They show on the site within a minute.`);
+  loadSite();
+});
+
+// Press kit
+const kitForm = $('presskit-form');
+function renderPressKit() {
+  const k = site.pressKit;
+  $('presskit-current').replaceChildren(k
+    ? el('span', {}, 'Current: ', el('a', { href: k.url, textContent: k.name }), ` (${mb(k.size)}, uploaded ${day(k.uploaded_at)})`)
+    : el('span', { className: 'muted', textContent: 'No press kit uploaded: the Gallery link downloads the one built into the site.' }));
+  $('presskit-remove').hidden = !k;
+}
+kitForm.querySelector('input[type=file]').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  say(kitForm, `Uploading ${file.name} (${mb(file.size)})…`);
+  try {
+    const up = await upload(file, 'press-kit');
+    const r = await api('save', { method: 'POST', body: { action: 'press-kit-set', ...up } });
+    say(kitForm, r.message);
+  } catch (err) { say(kitForm, err.message, true); }
+  loadSite();
+});
+$('presskit-remove').addEventListener('click', async () => {
+  if (!window.confirm('Remove the uploaded press kit? The Gallery link goes back to the built-in one.')) return;
+  const r = await saveAction({ action: 'press-kit-delete' }, kitForm);
+  if (r) { say(kitForm, r.message); loadSite(); }
+});
+
 // ---------- Start ----------
 (async () => {
   try {
@@ -305,7 +506,7 @@ $('nl-run').addEventListener('click', async () => {
     $('warnings').hidden = false;
     return;
   }
-  await Promise.all([loadPosts(), loadShows(), loadNewsletters(), loadTemplates()]).catch((err) => {
+  await Promise.all([loadPosts(), loadShows(), loadNewsletters(), loadTemplates(), loadSite(), loadShopAdmin()]).catch((err) => {
     $('warnings').textContent = err.message;
     $('warnings').hidden = false;
   });

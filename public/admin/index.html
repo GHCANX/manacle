@@ -22,6 +22,10 @@
     <button role="tab" aria-selected="true" data-tab="news">News</button>
     <button role="tab" aria-selected="false" data-tab="shows">Shows</button>
     <button role="tab" aria-selected="false" data-tab="newsletter">Newsletter</button>
+    <button role="tab" aria-selected="false" data-tab="about">About</button>
+    <button role="tab" aria-selected="false" data-tab="shop">Shop</button>
+    <button role="tab" aria-selected="false" data-tab="gallery">Gallery</button>
+    <button role="tab" aria-selected="false" data-tab="presskit">Press kit</button>
   </nav>
 
   <!-- News -->
@@ -104,6 +108,83 @@
     <p class="muted" id="nl-quota"></p>
     <div class="actions"><button class="btn small" type="button" id="nl-run" hidden>Send today's batch now</button><p class="status" id="nl-run-status" role="status"></p></div>
     <ul class="admin-list" id="newsletter-list"></ul>
+  </section>
+
+  <!-- About page -->
+  <section class="admin-panel" id="tab-about" hidden>
+    <form class="admin-form" id="about-form">
+      <h2 class="eyebrow">About page</h2>
+      <div class="row images">
+        <div class="image-field" data-field="photo_url">
+          <span>Band photo</span>
+          <img alt="" hidden>
+          <input type="hidden" name="photo_url">
+          <label class="btn small">Upload…<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden></label>
+          <button class="btn small" type="button" data-remove hidden>Remove</button>
+        </div>
+        <label class="grow">Photo description <small>(for screen readers)</small><input name="photo_alt" maxlength="200" placeholder="MANACLE: Inti Paredes, Aidan Morris and Matthew Armstrong"></label>
+      </div>
+      <label>Description <small>(leave a blank line between paragraphs)</small><textarea name="description" rows="7" maxlength="4000" required></textarea></label>
+      <fieldset class="lineup-edit">
+        <legend>Lineup</legend>
+        <ol id="lineup-rows"></ol>
+        <button class="btn small" type="button" id="lineup-add">Add member</button>
+      </fieldset>
+      <div class="actions"><button class="btn primary" type="submit">Save About page</button><p class="status" role="status"></p></div>
+    </form>
+  </section>
+
+  <!-- Shop descriptions (everything else comes from Bandcamp) -->
+  <section class="admin-panel" id="tab-shop" hidden>
+    <div class="admin-form" id="shop-form">
+      <h2 class="eyebrow">Shop descriptions</h2>
+      <p class="muted">Titles, prices, artwork and checkout come from Bandcamp. Only the description shown on the Shop page is edited here.</p>
+      <ul class="admin-list product-edit" id="product-list"><li class="muted">Loading…</li></ul>
+      <div class="actions"><p class="status" role="status"></p></div>
+    </div>
+  </section>
+
+  <!-- Gallery -->
+  <section class="admin-panel" id="tab-gallery" hidden>
+    <form class="admin-form" id="photo-form">
+      <h2 class="eyebrow">Upload photos</h2>
+      <div class="row">
+        <label class="grow">Album<select name="album_id" required></select></label>
+        <label class="grow">Caption <small>(optional, used for every photo in this upload)</small><input name="caption" maxlength="200"></label>
+      </div>
+      <div class="actions">
+        <label class="btn primary">Choose photos…<input type="file" name="files" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" multiple hidden></label>
+        <p class="status" role="status"></p>
+      </div>
+    </form>
+    <form class="admin-form" id="album-form">
+      <h2 class="eyebrow">Albums</h2>
+      <div class="row">
+        <label class="grow">New album<input name="name" maxlength="40" placeholder="Live 2027" required></label>
+        <button class="btn" type="submit">Add album</button>
+      </div>
+      <ul class="admin-list" id="album-list"></ul>
+      <div class="actions"><p class="status" role="status"></p></div>
+    </form>
+    <div class="admin-form" id="photos-box">
+      <h2 class="eyebrow">Photos</h2>
+      <ul class="admin-list photo-list" id="photo-list"></ul>
+      <div class="actions"><p class="status" role="status"></p></div>
+    </div>
+  </section>
+
+  <!-- Press kit -->
+  <section class="admin-panel" id="tab-presskit" hidden>
+    <form class="admin-form" id="presskit-form">
+      <h2 class="eyebrow">Press kit</h2>
+      <p class="muted">One .zip or .pdf file (up to 50 MB), downloaded from the Gallery page. Shareable link: <a href="/press-kit" target="_blank" rel="noopener">manacle.net/press-kit</a></p>
+      <p id="presskit-current"></p>
+      <div class="actions">
+        <label class="btn primary">Upload…<input type="file" accept=".zip,.pdf,application/zip,application/pdf" hidden></label>
+        <button class="btn" type="button" id="presskit-remove" hidden>Remove</button>
+        <p class="status" role="status"></p>
+      </div>
+    </form>
   </section>
 
   <!-- Confirmation: a code is emailed to the admin address; typing it carries the action out. -->

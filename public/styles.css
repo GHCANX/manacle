@@ -408,6 +408,8 @@ body.dock-open .app { padding-bottom: calc(var(--dock-h) + 2 * var(--gap)); tran
 .about-info { align-content: start; grid-template-rows: none; gap: 14px; }
 .about-info .title { min-height: 0; }
 .about-info .lede { margin: 0; }
+.about-text { display: grid; gap: 10px; }
+.about-text p:not(.lede) { margin: 0; color: var(--bone); line-height: 1.55; }
 .about-info h3.eyebrow { margin-top: 10px; }
 .about .cover img { aspect-ratio: auto; }
 .follow { display: grid; gap: 6px; }

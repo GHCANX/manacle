@@ -7,6 +7,7 @@ import { checkAdmin } from './access';
 import { type PageMeta, pageFor, rewritePage, showSlugFor, trailingSlashRedirect } from './pages';
 import { adminApi } from './routes/admin';
 import { getMedia } from './routes/media';
+import { getSite, pressKitRedirect } from './routes/content';
 import { maybeRunNewsletter } from './newsletter-batch';
 import { mailgunConfig } from './mail/mailgun';
 import { audioKey, getAudio, getAudioIndex } from './routes/audio';
@@ -65,6 +66,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
       if (pathname === '/api/posts' && method === 'GET') return await getPosts(env, ctx);
       if (pathname === '/api/releases' && method === 'GET') return await getReleases(env);
       if (pathname === '/api/products' && method === 'GET') return await getProducts(env, ctx);
+      if (pathname === '/api/site' && method === 'GET') return await getSite(env);
       if (pathname === '/api/audio' && method === 'GET') return await getAudioIndex(request, env, ctx);
       if (pathname === '/api/inquiries' && method === 'POST') return await postInquiry(request, env, ctx);
     } catch (err) {
@@ -81,6 +83,9 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   if (pathname.startsWith('/media/') && (method === 'GET' || method === 'HEAD')) {
     return getMedia(request, env, pathname.slice('/media/'.length));
   }
+
+  // A stable link to the press kit: the one uploaded from /admin, or the one built into the site.
+  if (pathname === '/press-kit' && (method === 'GET' || method === 'HEAD')) return pressKitRedirect(env, url);
 
   if (GONE.has(pathname)) {
     return new Response('Gone', { status: 410, headers: { 'content-type': 'text/plain; charset=utf-8' } });

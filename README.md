@@ -316,6 +316,11 @@ Gallery links to. With an empty folder the zip holds a short "coming soon" note,
 - **Shows:** add, edit or delete shows. Flyers are uploaded to the R2 bucket `manacle-media`
   (binding `MEDIA`, served at `/media/shows/…`). A show's URL is `/shows/<date>-<venue>`.
 - **News entries and shows save straight away** (deleting asks "are you sure?" first).
+- **About, Shop, Gallery and Press kit tabs** (migration 0007, `src/routes/content.ts`): the About text, lineup and
+  photo; each shop product's description (the rest comes from Bandcamp); gallery albums and photos (uploads go to
+  `MEDIA` under `gallery/`, scaled to 2000 px in the browser); and the press kit (.zip or .pdf, up to 50 MB, under
+  `press-kit/`). The public pages read them from `GET /api/site` and fall back to the built-in copy until something
+  is saved. `/press-kit` always redirects to the current press kit.
 - **Sending a newsletter is confirmed by email:** it first emails a 6-digit code to `ADMIN_CODE_EMAIL`
   (default `admin@manacle.net`). The send starts only when that code is typed in the dialog within 10 minutes
   (5 tries; `src/confirm.ts`).

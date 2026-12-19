@@ -91,12 +91,12 @@
       <div class="browser about-info scroll">
         <p class="eyebrow">About</p>
         <h2 class="title">Manacle</h2>
-        <!-- Placeholder description: replace with the band's own text. -->
-        <p class="lede">Traditional heavy metal forged in Toronto. Twin-edged riffs, galloping rhythm and high-steel
+        <!-- Built-in copy; the text, lineup and photo edited in /admin replace it (app.js loadSite). -->
+        <div class="about-text" id="about-text"><p class="lede">Traditional heavy metal forged in Toronto. Twin-edged riffs, galloping rhythm and high-steel
           vocals in the spirit of the NWOBHM and the speed metal underground. Placeholder description, to be replaced
-          with the band's own words.</p>
-        <h3 class="eyebrow">Lineup</h3>
-        <ul class="lineup">
+          with the band's own words.</p></div>
+        <h3 class="eyebrow" id="about-lineup-head">Lineup</h3>
+        <ul class="lineup" id="about-lineup">
           <li><span>Inti Paredes</span><small>Guitars, Vocals</small></li>
           <li><span>Aidan Morris</span><small>Bass</small></li>
           <li><span>Matthew Armstrong</span><small>Drums</small></li>
@@ -155,7 +155,8 @@
       <div class="side-pane" id="side-gallery" hidden>
         <h2 class="side-head eyebrow">Albums</h2>
         <div class="albums scroll" id="gallery-albums" role="group" aria-label="Filter photos by album"></div>
-        <!-- The build zips press-kit/ into this file (a coming-soon note until there are photos). -->
+        <!-- The build zips press-kit/ into this file (a coming-soon note until there are photos); a press kit
+             uploaded in /admin replaces it (app.js loadSite). -->
         <a class="press-kit" id="press-kit" href="/downloads/manacle-press-kit.zip" download>Download press kit <small>(.zip)</small></a>
       </div>
 

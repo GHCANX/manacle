@@ -1,5 +1,5 @@
 // /api/admin/*: news posts, shows and newsletters. Every request has already passed checkAdmin()
-// (src/access.ts). News posts and shows are changed with
+// (src/access.ts). News posts, shows and site content (About, shop, gallery, press kit) are changed with
 //   POST /api/admin/save      {action, ...}  -> checks the request and carries it out
 // Sending a newsletter also needs the code emailed by src/confirm.ts:
 //   POST /api/admin/confirm   {action: 'newsletter-send', ...}  -> emails a code, returns {id}
@@ -10,6 +10,7 @@ import { json } from '../http';
 import { mailgunConfig } from '../mail/mailgun';
 import { getList, getTemplate, isTemplateName, LIST_UNSUBSCRIBE_VAR, listTemplates, MailgunError, sendTemplate, UNSUBSCRIBE_VAR } from '../newsletter';
 import { cancelNewsletter, dailyLimit, newsletterFrom, runBatch, startNewsletter, torontoDay } from '../newsletter-batch';
+import { isContentAction, loadSite, saveContent } from './content';
 import { uploadMedia } from './media';
 import { describeShow, SHOW_STATUSES, showSlug } from './shows';
 
@@ -223,9 +224,15 @@ export async function adminApi(request: Request, env: Env, email: string, path: 
     return json({ error: 'Unknown action.' }, { status: 400 });
   };
 
+  if (resource === 'site' && method === 'GET') return json(await loadSite(env));
+
   if ((resource === 'confirm' || resource === 'save') && method === 'POST') {
     const input = await body(request);
     if (!input) return json({ error: 'Invalid JSON.' }, { status: 400 });
+    // About, shop descriptions, gallery and press kit (routes/content.ts).
+    if (isContentAction(input.action)) {
+      return resource === 'save' ? saveContent(env, email, input.action, input) : json({ error: 'Only newsletters need a confirmation code.' }, { status: 400 });
+    }
     const action = input.action as ConfirmAction;
     let summary: string;
     let payload: unknown;
