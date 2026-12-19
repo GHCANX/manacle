@@ -66,17 +66,19 @@ html = html.replace(/(?<=src="|srcset="|, )(\/images\/[^"\s,]+)(?=[\s"])/g,
 const css = readFileSync('dist/styles.css', 'utf8');
 html = html.replace('<link rel="stylesheet" href="/styles.css">', () => `<style>${css}</style>`);
 if (!html.includes('<style>')) throw new Error('styles.css link not found in index.html');
-// Press kit: every file in press-kit/ zipped into /downloads/manacle-press-kit.zip, and the Gallery's
-// download link shown. With no files, the link stays hidden.
+// Press kit: every file in press-kit/ zipped into /downloads/manacle-press-kit.zip, linked from the Gallery.
+// Until there are photos, the zip holds a short "coming soon" note so the link already works.
 const kit = existsSync('press-kit') ? readdirSync('press-kit').filter((f) => !f.startsWith('.') && f !== 'README.md').sort() : [];
-if (kit.length) {
-  mkdirSync('dist/downloads', { recursive: true });
-  writeFileSync('dist/downloads/manacle-press-kit.zip',
-    zipSync(kit.map((f) => ({ name: `MANACLE press kit/${f}`, data: readFileSync(`press-kit/${f}`) }))));
-  html = html.replace('id="press-kit" href="/downloads/manacle-press-kit.zip" download hidden',
-    `id="press-kit" href="/downloads/manacle-press-kit.zip?v=${hash('dist/downloads/manacle-press-kit.zip')}" download`);
-  console.log(`Press kit: ${kit.length} file(s)`);
-}
+const kitFiles = kit.length
+  ? kit.map((f) => ({ name: `MANACLE press kit/${f}`, data: readFileSync(`press-kit/${f}`) }))
+  : [{ name: 'MANACLE press kit/README.txt',
+    data: Buffer.from('The MANACLE press kit (photos, logo and bio) is coming soon.\r\nFor press and booking, write to manacle@manacle.net.\r\n') }];
+mkdirSync('dist/downloads', { recursive: true });
+writeFileSync('dist/downloads/manacle-press-kit.zip', zipSync(kitFiles));
+if (!html.includes('id="press-kit" href="/downloads/manacle-press-kit.zip"')) throw new Error('press kit link not found in index.html');
+html = html.replace('id="press-kit" href="/downloads/manacle-press-kit.zip"',
+  `id="press-kit" href="/downloads/manacle-press-kit.zip?v=${hash('dist/downloads/manacle-press-kit.zip')}"`);
+console.log(kit.length ? `Press kit: ${kit.length} file(s)` : 'Press kit: no photos yet (zip holds a coming-soon note)');
 writeFileSync('dist/index.html', html);
 await build({
   entryPoints: ['src/index.ts'],
